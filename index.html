@@ -1850,7 +1850,7 @@ function setPort(rawInv, port, btn){
     return;
   }
   requirePin(() => _doSetPort(inv, port, btn),
-             `ยืนยันเปลี่ยน ${inv} เป็นท่า ${PORTS[port].th}`);
+             `ยืนยันเปลี่ยน ${inv} เป็นท่า ${PORTS[port].th}`, PLA_PIN);   /* PLA สลับท่าได้ด้วยรหัส 123456 (RCN 1 ธ.ค.69) */
 }
 /* ชื่อเดิม เผื่อมีที่ไหนยังเรียกอยู่ */
 function toggleLcb(rawInv, btn){
