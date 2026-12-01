@@ -3846,11 +3846,12 @@ function _renderIcdCar(){
         const _ec=s=>String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'");
         const _sbno=r.settle_bill_no||'', _hasDoc=_sbno&&(r.settle_bill_path||r.settle_slip_path);
         const _bdLine=(!_fac && _sbno && r.billed_date) ? `<div style="font-size:9px;color:#94a3b8;font-weight:600;">📅 วางบิล ${h(_icdDayText(_icdDayKey(r.billed_date)))}</div>` : '';   /* วันที่วางบิลที่บอทอ่านจากใบยกตู้ (RCN 25 พ.ย.69) */
+        const _delBtn=(!_fac && _sbno && LOGGED_USER==='OAK_THIRA') ? `<div style="margin-top:3px;"><button onclick="_icdUnsettle('${_ec(_sbno)}')" style="font-size:9px;padding:1px 6px;border:1px solid #fca5a5;background:#fff1f2;color:#dc2626;border-radius:5px;cursor:pointer;font-weight:700;" title="ถอนปิดบิล + ลบรูปบิล/สลิป → ตู้กลับเป็นรอวางบิล">🗑️ ลบใบวางบิล</button></div>` : '';   /* ลบใบวางบิลรายใบ (RCN 1 ธ.ค.69) */
         const _billCell=_fac
           ? `<td style="padding:5px 6px;font-size:10.5px;color:#166534;font-weight:700;">รถโรงงาน</td>`
           : _hasDoc
-          ? `<td style="padding:5px 6px;"><a onclick="openSettleDocs('${_ec(_sbno)}','${_ec(r.settle_bill_path)}','${_ec(r.settle_slip_path)}','${_ec(r.settle_slip_ref)}')" style="font-family:monospace;font-size:10.5px;font-weight:700;color:#1d4ed8;cursor:pointer;text-decoration:underline;" title="ดูใบวางบิล + สลิปโอน">${h(_sbno)} 🖼</a>${_bdLine}</td>`
-          : `<td style="padding:5px 6px;font-family:monospace;font-size:10.5px;color:#166534;">${h(_sbno||'—')}${_bdLine}</td>`;
+          ? `<td style="padding:5px 6px;"><a onclick="openSettleDocs('${_ec(_sbno)}','${_ec(r.settle_bill_path)}','${_ec(r.settle_slip_path)}','${_ec(r.settle_slip_ref)}')" style="font-family:monospace;font-size:10.5px;font-weight:700;color:#1d4ed8;cursor:pointer;text-decoration:underline;" title="ดูใบวางบิล + สลิปโอน">${h(_sbno)} 🖼</a>${_bdLine}${_delBtn}</td>`
+          : `<td style="padding:5px 6px;font-family:monospace;font-size:10.5px;color:#166534;">${h(_sbno||'—')}${_bdLine}${_delBtn}</td>`;
         const _canSettle=!_fac && !r._pending && r.receipt_no && st.t!=='จ่ายคืนแล้ว';
         det+=`<tr style="background:${r._pending?'#fffbeb':(i%2?'#f8fafc':'#fff')};border-bottom:1px solid #f1f5f9;"><td style="padding:5px 6px;text-align:center;">${_canSettle?`<input type="checkbox" class="_icdChk" data-rno="${_ec(r.receipt_no)}" data-amt="${Number(r.amount_total)||0}">`:''}</td><td style="padding:5px 6px;">${h(_icdDayText(_icdDayKey(r.receipt_date)))}</td><td style="padding:5px 6px;font-family:monospace;">${h(r.container_no||'')}</td><td style="padding:5px 6px;">${h(r.truck_plate||'')}</td><td style="padding:5px 6px;">${h(r.invoice_no||'—')}</td><td style="padding:5px 6px;text-align:right;${r._pending?'color:#b45309;':''}">${r._pending?'~':''}${fmt(r.amount_total)}</td><td style="padding:5px 6px;text-align:center;"><span style="font-size:9px;font-weight:700;padding:1px 7px;border-radius:8px;background:${st.bg};color:${st.c};">${st.t}</span></td>${_billCell}</tr>`; });
       det+='</tbody></table>';
@@ -3860,6 +3861,20 @@ function _renderIcdCar(){
   }
   const settleBtn=(_openList.length && LOGGED_USER==='OAK_THIRA')?`<div style="margin:10px 0;"><button onclick="_icdManualSettle()" style="padding:8px 16px;border:none;border-radius:8px;background:#0e7490;color:#fff;font-size:12px;font-weight:800;cursor:pointer;">🧾 ปิดบิลที่เลือก (กดมือ)</button> <span style="font-size:10.5px;color:#94a3b8;">ติ๊ก ✓ ตู้ที่อยู่ในใบวางบิล แล้วกดปุ่มนี้ → ใส่เลขบิล → จ่ายคืนแล้ว</span></div>`:'';
   body.innerHTML=sum+facTable+settleBtn+det;
+}
+/* ถอน/ลบใบวางบิลค่ายกตู้ ICD รายใบ — เรียก Edge line-skh (ลบรูป service role + ล้าง settle) · ปุ่มเฉพาะ OAK + PIN (RCN 1 ธ.ค.69) */
+function _icdUnsettle(billNo){
+  if(!billNo) return;
+  requirePin(()=>_doIcdUnsettle(billNo), `ยืนยันลบใบวางบิล ${billNo}\n(ถอนปิดบิล + ลบรูปบิล/สลิป · ตู้กลับเป็น "รอวางบิล")`);
+}
+async function _doIcdUnsettle(billNo){
+  try{
+    const r=await fetch(`${SKH_API}/unsettle-icd`,{method:'POST',headers:{'Content-Type':'application/json','apikey':SB_KEY,'Authorization':`Bearer ${SB_TOKEN}`},body:JSON.stringify({settle_bill_no:billNo})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok) throw new Error(j.error||('HTTP '+r.status));
+    alert(`✅ ลบใบวางบิล ${billNo} แล้ว — ${j.rows} ตู้กลับเป็น "รอวางบิล" · ลบรูป ${j.files} ไฟล์`);
+    openIcdCarrier();
+  }catch(e){ alert('ลบใบวางบิลไม่สำเร็จ: '+(e.message||e)); }
 }
 /* ปิดบิลค่ายกตู้แบบกดมือในแดชบอร์ด (ไม่พึ่งบอท/OCR) — เลือกตู้ → ใส่เลขบิล → จ่ายคืนแล้ว (RCN 20 พ.ย.69) */
 function _icdChkAll(cb){ document.querySelectorAll('._icdChk').forEach(c=>{ c.checked=cb.checked; }); }
