@@ -7836,12 +7836,16 @@ async function _skhAcctSync(btn, deepDays){
   if(btn){btn.disabled=true;btn.textContent='⏳ กำลังดึง…';}
   /* ปกติดูย้อนหลังแค่ 10 วัน = หาบิลใหม่ (เร็ว · บิลเก่าในระบบไม่ต้องอ่านซ้ำ) · deepDays=60 ตอนอยากไล่ย้อนลึก (RCN 2 ธ.ค.69) */
   const _days = deepDays || 10;
+  let tot={nw:0,upd:0}, df=0, g=0;   /* วนสูงสุด 4 รอบ · seen-state ฝั่ง edge กันอ่านซ้ำ → ลู่เข้าเร็ว */
   try{
-    const r=await fetch(GMAIL_BILL_API,{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({days:_days})});
-    const j=await r.json(); if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+    do{
+      if(btn)btn.textContent = g>0?('🔄 อ่านต่อ… เหลือ '+df):'⏳ กำลังดึง…';
+      const r=await fetch(GMAIL_BILL_API,{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(deepDays?{days:_days,reset:g===0}:{days:_days})});
+      const j=await r.json(); if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
+      const _nw=j['new']||0; tot.nw+=_nw; tot.upd+=Math.max(0,(j.saved||0)-_nw); df=j.deferred||0; g++;
+    } while(df>0 && g<4);
     _skhAcctCache=null; await renderSkhAccount();
-    const _nw=j['new']||0, _upd=Math.max(0,(j.saved||0)-_nw), _df=j.deferred||0;
-    alert('📧 SYNC เสร็จ ('+_days+' วัน) — '+(_nw>0?('✅ มีใบใหม่ '+_nw+' ใบ'):'ไม่มีใบใหม่')+(_upd?' · อัปเดต '+_upd:'')+(_df>0?('\n\n⏳ เหลือ '+_df+' ใบ (เมลเยอะ) — กด SYNC อีกครั้ง'):'')+(!deepDays?'\n\n(ดูย้อนหลัง 10 วัน · ถ้าหาบิลเก่ากว่านั้นไม่เจอ กด Shift ค้างตอนกด SYNC = ไล่ลึก 60 วัน)':''));
+    alert('📧 SYNC เสร็จ ('+_days+' วัน) — '+(tot.nw>0?('✅ มีใบใหม่ '+tot.nw+' ใบ'):'ไม่มีใบใหม่')+(tot.upd?' · อัปเดต '+tot.upd:'')+(df>0?('\n\n⏳ เหลือ '+df+' ใบ — กด SYNC อีกครั้ง'):'')+(!deepDays?'\n\n(ย้อนหลัง 10 วัน · Shift+คลิก = 60 วัน)':''));
   }catch(e){ alert('SYNC ไม่สำเร็จ: '+(e.message||e)); }
   finally{ if(btn){btn.disabled=false;btn.textContent='🔄 SYNC Gmail';} }
 }
