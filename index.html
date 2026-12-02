@@ -7832,20 +7832,16 @@ function setVslPort(p){_vslPort=p;renderVessel();}
 const GMAIL_BILL_API = SB_URL + '/functions/v1/gmail-bill-sync';
 /* ══ 💸 แท็บบัญชีค่าใช้จ่ายสงขลา — ลิสต์ทุกใบสงขลาต่อเดือน + สถานะ 4 ระดับ (อ่านจาก DB skh_expense_bills) ══ */
 let _skhAcctMonth='ALL', _skhAcctCache=null, _skhAcctFilter='all';   /* default = ทุกเดือน (RCN 12 พ.ย.69) · filter: all|todo */
-async function _skhAcctSync(btn){
+async function _skhAcctSync(btn, deepDays){
   if(btn){btn.disabled=true;btn.textContent='⏳ กำลังดึง…';}
-  let tot={nw:0,upd:0}, df=0, guard=0;   /* วน SYNC จนกว่า deferred=0 (กัน 546 + กดครั้งเดียวจบ · RCN 2 ธ.ค.69) */
+  /* ปกติดูย้อนหลังแค่ 10 วัน = หาบิลใหม่ (เร็ว · บิลเก่าในระบบไม่ต้องอ่านซ้ำ) · deepDays=60 ตอนอยากไล่ย้อนลึก (RCN 2 ธ.ค.69) */
+  const _days = deepDays || 10;
   try{
-    do{
-      if(btn)btn.textContent = guard>0 ? ('🔄 อ่านต่อ… เหลือ '+df) : '⏳ กำลังดึง…';
-      const r=await fetch(GMAIL_BILL_API,{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({days:60})});
-      const j=await r.json(); if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
-      const _nw=j['new']||0;
-      tot.nw+=_nw; tot.upd+=Math.max(0,(j.saved||0)-_nw); df=j.deferred||0;
-      guard++;
-    } while(df>0 && guard<15);
+    const r=await fetch(GMAIL_BILL_API,{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({days:_days})});
+    const j=await r.json(); if(!r.ok)throw new Error(j.error||('HTTP '+r.status));
     _skhAcctCache=null; await renderSkhAccount();
-    alert('📧 SYNC เสร็จ — '+(tot.nw>0?('✅ มีใบใหม่ '+tot.nw+' ใบ'):'ไม่มีใบใหม่')+(tot.upd?' · อัปเดต '+tot.upd:'')+(df>0?('\n\n⏳ ยังเหลือ '+df+' ใบ — กด SYNC อีกครั้ง'):' · อ่านครบแล้ว'));
+    const _nw=j['new']||0, _upd=Math.max(0,(j.saved||0)-_nw), _df=j.deferred||0;
+    alert('📧 SYNC เสร็จ ('+_days+' วัน) — '+(_nw>0?('✅ มีใบใหม่ '+_nw+' ใบ'):'ไม่มีใบใหม่')+(_upd?' · อัปเดต '+_upd:'')+(_df>0?('\n\n⏳ เหลือ '+_df+' ใบ (เมลเยอะ) — กด SYNC อีกครั้ง'):'')+(!deepDays?'\n\n(ดูย้อนหลัง 10 วัน · ถ้าหาบิลเก่ากว่านั้นไม่เจอ กด Shift ค้างตอนกด SYNC = ไล่ลึก 60 วัน)':''));
   }catch(e){ alert('SYNC ไม่สำเร็จ: '+(e.message||e)); }
   finally{ if(btn){btn.disabled=false;btn.textContent='🔄 SYNC Gmail';} }
 }
@@ -7989,7 +7985,7 @@ async function renderSkhAccount(){
         <select onchange="_skhAcctMonth=this.value;renderSkhAccount();" style="font-size:13px;padding:6px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-family:inherit;">${moOpts||'<option>— ไม่มีข้อมูล —</option>'}</select>
         <button onclick="_skhAcctCache=null;renderSkhAccount();" title="อ่านจากฐานข้อมูลใหม่ (เร็ว ไม่ค้น Gmail) — ใช้หลังอัพสลิป/ใบเสร็จ" style="margin-left:auto;padding:7px 14px;border:1.5px solid #0369a1;border-radius:8px;background:#fff;color:#0369a1;font-size:12px;font-weight:700;cursor:pointer;">🔄 รีเฟรช</button>
         <button onclick="_skhAcctPrint()" style="padding:7px 14px;border:1.5px solid #0f2a52;border-radius:8px;background:#fff;color:#0f2a52;font-size:12px;font-weight:700;cursor:pointer;">🖨️ พิมพ์รีพอร์ต</button>
-        <button onclick="_skhAcctSync(this)" style="padding:7px 16px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">🔄 SYNC Gmail</button>
+        <button onclick="_skhAcctSync(this, event.shiftKey?60:0)" title="ดึงบิลใหม่ (10 วันล่าสุด) · Shift+คลิก = ไล่ย้อนลึก 60 วัน" style="padding:7px 16px;border:none;border-radius:8px;background:#16a34a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">🔄 SYNC Gmail</button>
       </div>
       <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;font-size:12px;font-weight:700;">
         <span style="padding:5px 12px;border-radius:8px;background:#dcfce7;color:#166534;">✅ จ่ายครบ ${c3}</span>
