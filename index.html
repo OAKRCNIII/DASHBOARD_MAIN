@@ -8595,7 +8595,7 @@ async function printCticNotice(vessel, date){
   const byInv=new Map(); (ctrs||[]).forEach(c=>{ if(!c.container_no)return; const k=normInv(c.invoice_no); if(!byInv.has(k))byInv.set(k,[]); byInv.get(k).push(String(c.container_no).trim()); });
   let lifts=[]; try{ lifts=await sbFetch('skh_lift_fees','select=invoice_no,received_is_ants,container_no'); }catch(e){}   /* ชื่อออกบิล ANTS/โรงงาน = ตามธง received_is_ants ในใบเสร็จ ICD (เหมือนใบหัก ณ ที่จ่าย _whtComputeReceiver) */
   const _liftByInv=new Map(); (lifts||[]).forEach(f=>{ const k=normInv(f.invoice_no); if(!_liftByInv.has(k))_liftByInv.set(k,[]); _liftByInv.get(k).push(f); });
-  const _cticAsAnts=inv=>{ const named=(_liftByInv.get(normInv(inv))||[]).filter(f=>f.received_is_ants!=null && !/^(?:ค่าแก้ใบเสร็จ|ค่าล[้็]อค)/.test(f.container_no||'')); if(!named.length) return WHT_ANTS_INV.has(normInv(inv)); return named.filter(f=>f.received_is_ants===true).length*2>=named.length; };   /* เสียงข้างมาก เสมอ→ANTS · ไม่มีธง→fallback WHT_ANTS_INV */
+  const _cticAsAnts=inv=>{ if(/^\s*OGM\s*\(\s*A\s*D?\s*\)/i.test(String(inv||''))) return true;   /* OGM(A)/(AD) = ANTS เสมอ (เหมือนใบหัก ณ ที่จ่าย _whtComputeReceiver) */ const named=(_liftByInv.get(normInv(inv))||[]).filter(f=>f.received_is_ants!=null && !/^(?:ค่าแก้ใบเสร็จ|ค่าล[้็]อค)/.test(f.container_no||'')); if(!named.length) return WHT_ANTS_INV.has(normInv(inv)); return named.filter(f=>f.received_is_ants===true).length*2>=named.length; };   /* เสียงข้างมาก เสมอ→ANTS · ไม่มีธง→fallback WHT_ANTS_INV */
   const _sp=t=>String(t||'').split('').join('&nbsp;'), today=_cticThaiDate();
   const pages=rows.map(r=>{
     const inv=r.inv;
