@@ -723,6 +723,19 @@ body{font-family:'Inter','Segoe UI',system-ui,sans-serif;background:#eef2f7;colo
   </div>
 </div>
 
+<!-- ===== KNT WHT MANAGER (OAK) — สลับหัก 1% / ไม่หัก รายใบ ===== -->
+<div id="kntModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);align-items:center;justify-content:center;z-index:100001;padding:16px;" onclick="if(event.target===this)this.style.display='none'">
+  <div style="background:#fff;border-radius:16px;width:900px;max-width:96vw;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.4);overflow:hidden;">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #e2e8f0;">
+      <div><div style="font-size:15px;font-weight:900;color:#0f2a52;">⚖️ จัดการ KNT — หัก ณ ที่จ่าย 1%</div>
+        <div style="font-size:11px;color:#64748b;margin-top:2px;">สีแดง = หัก 1% (ผู้หัก: <b>กนกทอง</b>) · สีเขียว = ไม่หัก (<b>ANTS</b>) · คลิกสวิตช์เพื่อสลับ บันทึกทันที</div></div>
+      <button onclick="document.getElementById('kntModal').style.display='none'" style="border:none;background:#f1f5f9;border-radius:8px;width:30px;height:30px;font-size:16px;cursor:pointer;color:#475569;">✕</button>
+    </div>
+    <div id="kntSummary" style="padding:10px 18px;border-bottom:1px solid #f1f5f9;background:#f8fafc;font-size:12px;color:#334155;"></div>
+    <div id="kntBody" style="overflow:auto;flex:1;"></div>
+  </div>
+</div>
+
 <!-- SETUP (hidden in Supabase version — kept for DOM compatibility) -->
 <div id="setupScreen" style="display:none!important;">
   <div class="setup-card">
@@ -827,6 +840,7 @@ body{font-family:'Inter','Segoe UI',system-ui,sans-serif;background:#eef2f7;colo
       <button class="hdr-btn" id="pushBtn" onclick="togglePush()" title="แจ้งเตือนตู้ว่างเหลือน้อยกว่า 50 (เด้งมือถือ)">🔇</button>
       <span id="userChip" style="display:none;"></span>
       <button id="loginLogBtn" onclick="openLoginLog()" style="display:none;padding:5px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f2a52;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;transition:all .15s;" title="ประวัติการล็อกอิน">📜 ล็อกอิน</button>
+      <button id="kntBtn" onclick="openKntManager()" style="display:none;padding:5px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f2a52;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;transition:all .15s;" title="สลับใบ KNT ว่าหัก 1% (กนกทอง) หรือไม่หัก (ANTS)">⚖️ KNT หัก 1%</button>
       <button id="maintBtn" onclick="toggleMaint()" style="display:none;padding:5px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f2a52;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;transition:all .15s;">🟢 เว็บเปิด</button>
       <button id="logoutBtn" onclick="doLogout()" style="display:none;padding:5px 10px;border:1px solid #fca5a5;border-radius:10px;background:#fff1f2;color:#dc2626;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s;">🚪 ออกจากระบบ</button>
     </div>
@@ -5930,6 +5944,58 @@ async function openLoginLog(){
   }catch(e){ body.innerHTML='<div style="padding:24px;text-align:center;color:#b91c1c;">โหลดไม่สำเร็จ: '+String(e)+'</div>'; }
 }
 function _updateLoginLogBtn(){ const b=document.getElementById('loginLogBtn'); if(b)b.style.display=(LOGGED_USER==='OAK_THIRA')?'inline-flex':'none'; }
+/* ===== KNT — จัดการหัก ณ ที่จ่าย 1% (ปุ่มเฉพาะ OAK_THIRA) ===== */
+function _updateKntBtn(){ const b=document.getElementById('kntBtn'); if(b)b.style.display=(LOGGED_USER==='OAK_THIRA')?'inline-flex':'none'; }
+async function openKntManager(){
+  if(LOGGED_USER!=='OAK_THIRA') return;
+  const m=document.getElementById('kntModal'), body=document.getElementById('kntBody'), sum=document.getElementById('kntSummary');
+  m.style.display='flex'; sum.innerHTML=''; body.innerHTML='<div style="padding:24px;text-align:center;color:#64748b;">กำลังโหลด…</div>';
+  try{
+    await _loadKntWht();   /* sync ลิสต์ล่าสุดก่อนแสดง */
+    const r=await fetch(`${SB_URL}/rest/v1/transport_bills?invoice_no=ilike.KNT*&select=invoice_no,bill_date,container_no,price,source&limit=5000`,{headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_TOKEN}`,Accept:'application/json'}});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const rows=await r.json();
+    const g=new Map();
+    (rows||[]).forEach(x=>{ const k=x.invoice_no; if(!g.has(k)) g.set(k,{inv:k,tubes:new Set(),amt:0,src:x.src||x.source,date:x.bill_date}); const o=g.get(k); if(x.container_no)o.tubes.add(x.container_no); o.amt+=Number(x.price)||0; if(x.source)o.src=x.source; if(x.bill_date&&(!o.date||x.bill_date<o.date))o.date=x.bill_date; });
+    const list=[...g.values()].sort((a,b)=>a.inv.localeCompare(b.inv,'th'));
+    let nHak=0,amtHak=0,tubeHak=0,nNo=0,amtNo=0,tubeNo=0;
+    const fm=n=>Number(n||0).toLocaleString('th-TH',{minimumFractionDigits:0,maximumFractionDigits:2});
+    let out='<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#f1f5f9;position:sticky;top:0;z-index:1;">'
+      +['อินวอยซ์','ไฟล์','ตู้','ยอด (gross)','สถานะ / ผู้หัก','สลับ'].map((x,i)=>`<th style="text-align:${i>=2&&i<=3?'right':'left'};padding:8px 10px;font-weight:800;color:#334155;border-bottom:1px solid #e2e8f0;white-space:nowrap;">${x}</th>`).join('')+'</tr></thead><tbody>';
+    list.forEach(o=>{
+      const tubes=o.tubes.size, hak=_WHT_SET.has(_normWhtInv(o.inv));
+      if(hak){nHak++;amtHak+=o.amt;tubeHak+=tubes;}else{nNo++;amtNo+=o.amt;tubeNo+=tubes;}
+      const _inv=o.inv.replace(/'/g,"\\'");
+      const badge=hak
+        ? '<span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-weight:800;">🔴 หัก 1% · กนกทอง</span>'
+        : '<span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#dcfce7;color:#166534;font-weight:800;">🟢 ไม่หัก · ANTS</span>';
+      const sw=`<button onclick="_kntToggle('${_inv}',${hak?'false':'true'},this)" style="border:none;cursor:pointer;border-radius:999px;width:52px;height:26px;position:relative;transition:all .15s;background:${hak?'#dc2626':'#cbd5e1'};" title="${hak?'กดเพื่อเปลี่ยนเป็น ไม่หัก (ANTS)':'กดเพื่อเปลี่ยนเป็น หัก 1% (กนกทอง)'}"><span style="position:absolute;top:3px;left:${hak?'29px':'3px'};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:all .15s;"></span></button>`;
+      out+=`<tr style="border-bottom:1px solid #f1f5f9;background:${hak?'#fff7f7':'#fff'};"><td style="padding:7px 10px;font-weight:700;white-space:nowrap;">${h(o.inv)}</td><td style="padding:7px 10px;color:#64748b;">${h(o.src||'-')}</td><td style="padding:7px 10px;text-align:right;">${tubes}</td><td style="padding:7px 10px;text-align:right;">${fm(o.amt)}</td><td style="padding:7px 10px;">${badge}</td><td style="padding:7px 10px;">${sw}</td></tr>`;
+    });
+    out+='</tbody></table>';
+    if(!list.length) out='<div style="padding:24px;text-align:center;color:#64748b;">ไม่พบใบ KNT</div>';
+    body.innerHTML=out;
+    sum.innerHTML=`<b>🔴 หัก 1%:</b> ${nHak} ใบ · ${tubeHak} ตู้ · ${fm(amtHak)} บาท (ภาษี ${fm(amtHak*0.01)}) &nbsp;&nbsp;|&nbsp;&nbsp; <b>🟢 ไม่หัก:</b> ${nNo} ใบ · ${tubeNo} ตู้ · ${fm(amtNo)} บาท`;
+  }catch(e){ body.innerHTML='<div style="padding:24px;text-align:center;color:#b91c1c;">โหลดไม่สำเร็จ: '+String(e.message||e)+'</div>'; }
+}
+async function _kntToggle(invoice_no, turnHak, btn){
+  if(LOGGED_USER!=='OAK_THIRA') return;
+  const key=_normWhtInv(invoice_no);
+  if(btn) btn.disabled=true;
+  try{
+    if(turnHak){
+      const r=await fetch(`${SB_URL}/rest/v1/knt_wht_invoices`,{method:'POST',headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_TOKEN}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({inv_key:key,invoice_no:invoice_no,updated_at:new Date().toISOString(),updated_by:LOGGED_USER})});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      _WHT_SET.add(key);
+    } else {
+      const r=await fetch(`${SB_URL}/rest/v1/knt_wht_invoices?inv_key=eq.${encodeURIComponent(key)}`,{method:'DELETE',headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_TOKEN}`,Prefer:'return=minimal'}});
+      if(!r.ok) throw new Error('HTTP '+r.status);
+      _WHT_SET.delete(key);
+    }
+    TR_WHT_INV=[..._WHT_SET];
+    await openKntManager();   /* re-render ตาราง + สรุป */
+  }catch(e){ alert('สลับไม่สำเร็จ: '+(e.message||e)); if(btn)btn.disabled=false; }
+}
 function _canSeeFees(){return USER_ROLE==='admin';}
 function _canSeeBilledPaid(){return USER_ROLE==='admin';}
 /* ปุ่มอัปโหลดใบล็อค: admin + PLA (PLA เห็นปุ่มนี้ได้ แต่ไม่เห็นค่าธรรมเนียม/การเงิน) */
@@ -10334,9 +10400,20 @@ const TR_EXCL=['OGM','KNT','PTN','HFI','KTW'];   /* ตัดออกจาก�
 /* ── ข้อยกเว้นรายอินวอยซ์: prefix อยู่แก๊งไม่หัก แต่ใบนี้ต้อง "หัก ณ ที่จ่าย" ──
    เพิ่มเลขอินวอยซ์ในลิสต์นี้ = ใบนั้นย้ายจากแก๊งไม่หัก → กลุ่มหัก + ติดดาว ⭐
    จับคู่แบบไม่สนเว้นวรรค (KNT(JANG2) = KNT (JANG2)) */
-const TR_WHT_INV=['KNT(JANG2)017/2026','KNT(JANG2)019/2026','KNT(JANG2)021/2026','KNT(JANG2)024/2026','KNT(JANG2)025/2026','KNT(JANG2)026/2026','KNT(JANG2)028/2026'];   /* 016 เอาออก 10 ก.ย.69 = เคสปกติ (KNT ไม่หัก); 021 เพิ่ม 18 ก.ย.69; 024/025 เพิ่ม 3 พ.ย.69; 026 เพิ่ม 16 พ.ย.69; 028 เพิ่ม 30 พ.ย.69 */
+/* ค่า fallback ตั้งต้น (ใช้เมื่อโหลดจาก Supabase ไม่ได้) — แหล่งจริงคือตาราง knt_wht_invoices
+   สลับหัก/ไม่หักได้เองที่ปุ่ม "⚖️ KNT หัก 1%" (OAK) → openKntManager() ไม่ต้องแก้โค้ด/deploy */
+let TR_WHT_INV=['KNT(JANG2)017/2026','KNT(JANG2)019/2026','KNT(JANG2)021/2026','KNT(JANG2)024/2026','KNT(JANG2)025/2026','KNT(JANG2)026/2026','KNT(JANG2)028/2026'];
 const _normWhtInv=s=>String(s||'').toUpperCase().replace(/\s+/g,'');
-const _WHT_SET=new Set(TR_WHT_INV.map(_normWhtInv));
+let _WHT_SET=new Set(TR_WHT_INV.map(_normWhtInv));
+/* โหลดลิสต์ใบ KNT ที่ "หัก 1%" จาก Supabase → rebuild _WHT_SET (ถ้าล้มเหลวคงค่า fallback) */
+async function _loadKntWht(){
+  try{
+    const r=await fetch(`${SB_URL}/rest/v1/knt_wht_invoices?select=inv_key`,{headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_TOKEN}`,Accept:'application/json'}});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    if(Array.isArray(j)){ _WHT_SET=new Set(j.map(x=>_normWhtInv(x.inv_key))); TR_WHT_INV=[..._WHT_SET]; }
+  }catch(e){ /* คงค่า fallback */ }
+}
 const isWhtExc=inv=>_WHT_SET.has(_normWhtInv(inv));               /* ใบข้อยกเว้น (ต้องหัก + ⭐) */
 const isNoWht=(pfx,inv)=>TR_NOWHT.includes(pfx)&&!isWhtExc(inv);  /* แก๊งไม่หัก (ตัดใบข้อยกเว้นออก) */
 const inWhtGang=(pfx,inv)=>!TR_EXCL.includes(pfx)||isWhtExc(inv); /* อยู่แถบ "ยกเว้น = หัก" */
@@ -14571,6 +14648,7 @@ async function initApp(){
      (เดิม push ก่อน load ทำให้เครื่องที่ค้างค่าเก่าทับค่าที่เครื่องอื่นแก้ — 2 เครื่องแย่งเขียน) */
   await loadManualPaidFromSupabase();
   await loadAdvanceData();
+  await _loadKntWht(); _updateKntBtn();
   try{const data=await loadData();showDashboard(data);}
   catch(e){showErr(e.message||'โหลดไม่สำเร็จ');}
 }
