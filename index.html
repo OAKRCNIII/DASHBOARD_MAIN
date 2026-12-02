@@ -5943,8 +5943,24 @@ async function openLoginLog(){
   }catch(e){ body.innerHTML='<div style="padding:24px;text-align:center;color:#b91c1c;">โหลดไม่สำเร็จ: '+String(e)+'</div>'; }
 }
 function _updateLoginLogBtn(){ const b=document.getElementById('loginLogBtn'); if(b)b.style.display=(LOGGED_USER==='OAK_THIRA')?'inline-flex':'none'; }
-/* ===== KNT — จัดการหัก ณ ที่จ่าย 1% (ปุ่มเฉพาะ OAK_THIRA) ===== */
+/* ===== KNT — จัดการหัก ณ ที่จ่าย 1% (เฉพาะ OAK_THIRA) ===== */
 function _updateKntBtn(){ const b=document.getElementById('kntBtn'); if(b)b.style.display=(LOGGED_USER==='OAK_THIRA')?'inline-flex':'none'; }
+function _kntFmt(n){ return Number(n||0).toLocaleString('th-TH',{minimumFractionDigits:0,maximumFractionDigits:2}); }
+/* สร้าง 6 เซลล์ของแถว (ใช้ทั้งตอนเรนเดอร์แรกและตอนอัปเดตเฉพาะบรรทัด) */
+function _kntRowInner(inv, src, tubes, amt, hak){
+  const _inv=String(inv).replace(/'/g,"\\'");
+  const badge=hak
+    ? '<span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-weight:800;">🔴 หัก 1% · กนกทอง</span>'
+    : '<span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#dcfce7;color:#166534;font-weight:800;">🟢 ไม่หัก · ANTS</span>';
+  const sw=`<button onclick="_kntAsk('${_inv}',${hak?'false':'true'})" style="border:none;cursor:pointer;border-radius:999px;width:52px;height:26px;position:relative;transition:all .15s;background:${hak?'#dc2626':'#cbd5e1'};" title="${hak?'กดเพื่อเปลี่ยนเป็น ไม่หัก (ANTS)':'กดเพื่อเปลี่ยนเป็น หัก 1% (กนกทอง)'}"><span style="position:absolute;top:3px;left:${hak?'29px':'3px'};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:all .15s;"></span></button>`;
+  return `<td style="padding:7px 10px;font-weight:700;white-space:nowrap;">${h(inv)}</td><td style="padding:7px 10px;color:#64748b;">${h(src||'-')}</td><td style="padding:7px 10px;text-align:right;">${tubes}</td><td style="padding:7px 10px;text-align:right;">${_kntFmt(amt)}</td><td style="padding:7px 10px;">${badge}</td><td style="padding:7px 10px;">${sw}</td>`;
+}
+function _kntRecalcSummary(){
+  const sum=document.getElementById('kntSummary'); if(!sum)return;
+  let nH=0,aH=0,tH=0,nN=0,aN=0,tN=0;
+  document.querySelectorAll('#kntBody tr[data-key]').forEach(r=>{ const hak=r.dataset.hak==='1', amt=+r.dataset.amt||0, tb=+r.dataset.tubes||0; if(hak){nH++;aH+=amt;tH+=tb;}else{nN++;aN+=amt;tN+=tb;} });
+  sum.innerHTML=`<b>🔴 หัก 1%:</b> ${nH} ใบ · ${tH} ตู้ · ${_kntFmt(aH)} บาท (ภาษี ${_kntFmt(aH*0.01)}) &nbsp;&nbsp;|&nbsp;&nbsp; <b>🟢 ไม่หัก:</b> ${nN} ใบ · ${tN} ตู้ · ${_kntFmt(aN)} บาท`;
+}
 async function openKntManager(){
   if(LOGGED_USER!=='OAK_THIRA') return;
   const m=document.getElementById('kntModal'), body=document.getElementById('kntBody'), sum=document.getElementById('kntSummary');
@@ -5955,35 +5971,34 @@ async function openKntManager(){
     if(!r.ok) throw new Error('HTTP '+r.status);
     const rows=await r.json();
     const g=new Map();
-    (rows||[]).forEach(x=>{ const k=x.invoice_no; if(!g.has(k)) g.set(k,{inv:k,tubes:new Set(),amt:0,src:x.src||x.source,date:x.bill_date}); const o=g.get(k); if(x.container_no)o.tubes.add(x.container_no); o.amt+=Number(x.price)||0; if(x.source)o.src=x.source; if(x.bill_date&&(!o.date||x.bill_date<o.date))o.date=x.bill_date; });
+    (rows||[]).forEach(x=>{ const k=x.invoice_no; if(!g.has(k)) g.set(k,{inv:k,tubes:new Set(),amt:0,src:x.source,date:x.bill_date}); const o=g.get(k); if(x.container_no)o.tubes.add(x.container_no); o.amt+=Number(x.price)||0; if(x.source)o.src=x.source; if(x.bill_date&&(!o.date||x.bill_date<o.date))o.date=x.bill_date; });
     const list=[...g.values()].sort((a,b)=>a.inv.localeCompare(b.inv,'th'));
-    let nHak=0,amtHak=0,tubeHak=0,nNo=0,amtNo=0,tubeNo=0;
-    const fm=n=>Number(n||0).toLocaleString('th-TH',{minimumFractionDigits:0,maximumFractionDigits:2});
     let out='<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#f1f5f9;position:sticky;top:0;z-index:1;">'
       +['อินวอยซ์','ไฟล์','ตู้','ยอด (gross)','สถานะ / ผู้หัก','สลับ'].map((x,i)=>`<th style="text-align:${i>=2&&i<=3?'right':'left'};padding:8px 10px;font-weight:800;color:#334155;border-bottom:1px solid #e2e8f0;white-space:nowrap;">${x}</th>`).join('')+'</tr></thead><tbody>';
     list.forEach(o=>{
-      const tubes=o.tubes.size, hak=_WHT_SET.has(_normWhtInv(o.inv));
-      if(hak){nHak++;amtHak+=o.amt;tubeHak+=tubes;}else{nNo++;amtNo+=o.amt;tubeNo+=tubes;}
-      const _inv=o.inv.replace(/'/g,"\\'");
-      const badge=hak
-        ? '<span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-weight:800;">🔴 หัก 1% · กนกทอง</span>'
-        : '<span style="display:inline-block;padding:2px 9px;border-radius:999px;background:#dcfce7;color:#166534;font-weight:800;">🟢 ไม่หัก · ANTS</span>';
-      const sw=`<button onclick="_kntToggle('${_inv}',${hak?'false':'true'},this)" style="border:none;cursor:pointer;border-radius:999px;width:52px;height:26px;position:relative;transition:all .15s;background:${hak?'#dc2626':'#cbd5e1'};" title="${hak?'กดเพื่อเปลี่ยนเป็น ไม่หัก (ANTS)':'กดเพื่อเปลี่ยนเป็น หัก 1% (กนกทอง)'}"><span style="position:absolute;top:3px;left:${hak?'29px':'3px'};width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:all .15s;"></span></button>`;
-      out+=`<tr style="border-bottom:1px solid #f1f5f9;background:${hak?'#fff7f7':'#fff'};"><td style="padding:7px 10px;font-weight:700;white-space:nowrap;">${h(o.inv)}</td><td style="padding:7px 10px;color:#64748b;">${h(o.src||'-')}</td><td style="padding:7px 10px;text-align:right;">${tubes}</td><td style="padding:7px 10px;text-align:right;">${fm(o.amt)}</td><td style="padding:7px 10px;">${badge}</td><td style="padding:7px 10px;">${sw}</td></tr>`;
+      const tubes=o.tubes.size, key=_normWhtInv(o.inv), hak=_WHT_SET.has(key);
+      out+=`<tr data-key="${h(key)}" data-inv="${h(o.inv)}" data-src="${h(o.src||'')}" data-hak="${hak?1:0}" data-amt="${o.amt}" data-tubes="${tubes}" style="border-bottom:1px solid #f1f5f9;background:${hak?'#fff7f7':'#fff'};">${_kntRowInner(o.inv,o.src,tubes,o.amt,hak)}</tr>`;
     });
     out+='</tbody></table>';
     if(!list.length) out='<div style="padding:24px;text-align:center;color:#64748b;">ไม่พบใบ KNT</div>';
     body.innerHTML=out;
-    sum.innerHTML=`<b>🔴 หัก 1%:</b> ${nHak} ใบ · ${tubeHak} ตู้ · ${fm(amtHak)} บาท (ภาษี ${fm(amtHak*0.01)}) &nbsp;&nbsp;|&nbsp;&nbsp; <b>🟢 ไม่หัก:</b> ${nNo} ใบ · ${tubeNo} ตู้ · ${fm(amtNo)} บาท`;
+    _kntRecalcSummary();
   }catch(e){ body.innerHTML='<div style="padding:24px;text-align:center;color:#b91c1c;">โหลดไม่สำเร็จ: '+String(e.message||e)+'</div>'; }
 }
-async function _kntToggle(invoice_no, turnHak, btn){
+/* สลับ: ถามรหัสผ่านก่อนเสมอ */
+function _kntAsk(inv, turnHak){
   if(LOGGED_USER!=='OAK_THIRA') return;
-  const key=_normWhtInv(invoice_no);
-  if(btn) btn.disabled=true;
+  requirePin(()=>{ _kntApply(inv, turnHak); }, (turnHak?'🔴 ใส่รหัสเพื่อตั้ง "หัก 1% (กนกทอง)": ':'🟢 ใส่รหัสเพื่อตั้ง "ไม่หัก (ANTS)": ')+inv);
+}
+/* เขียน DB + อัปเดตเฉพาะบรรทัดเดิม (ไม่ rebuild ทั้งตาราง → ไม่เด้ง ไม่เลื่อน) */
+async function _kntApply(inv, turnHak){
+  if(LOGGED_USER!=='OAK_THIRA') return;
+  const key=_normWhtInv(inv);
+  const row=[...document.querySelectorAll('#kntBody tr[data-key]')].find(r=>r.dataset.key===key);
+  const btn=row?row.querySelector('button'):null; if(btn)btn.disabled=true;
   try{
     if(turnHak){
-      const r=await fetch(`${SB_URL}/rest/v1/knt_wht_invoices`,{method:'POST',headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_TOKEN}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({inv_key:key,invoice_no:invoice_no,updated_at:new Date().toISOString(),updated_by:LOGGED_USER})});
+      const r=await fetch(`${SB_URL}/rest/v1/knt_wht_invoices`,{method:'POST',headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_TOKEN}`,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({inv_key:key,invoice_no:inv,updated_at:new Date().toISOString(),updated_by:LOGGED_USER})});
       if(!r.ok) throw new Error('HTTP '+r.status);
       _WHT_SET.add(key);
     } else {
@@ -5992,7 +6007,9 @@ async function _kntToggle(invoice_no, turnHak, btn){
       _WHT_SET.delete(key);
     }
     TR_WHT_INV=[..._WHT_SET];
-    await openKntManager();   /* re-render ตาราง + สรุป */
+    if(row){ row.dataset.hak=turnHak?'1':'0'; row.style.background=turnHak?'#fff7f7':'#fff'; row.innerHTML=_kntRowInner(row.dataset.inv, row.dataset.src, +row.dataset.tubes, +row.dataset.amt, turnHak); }
+    _kntRecalcSummary();
+    const cv=document.getElementById('kntCardVal'); if(cv)cv.textContent=_WHT_SET.size;
   }catch(e){ alert('สลับไม่สำเร็จ: '+(e.message||e)); if(btn)btn.disabled=false; }
 }
 function _canSeeFees(){return USER_ROLE==='admin';}
@@ -6199,8 +6216,12 @@ const PFXC={
   ID:{bg:'#ffe4e6',tx:'#be123c',bd:'#fecdd3'},
   JM:{bg:'#ffedd5',tx:'#c2410c',bd:'#fed7aa'},
   'ONE-GOLD':{bg:'#fef9c3',tx:'#713f12',bd:'#fde047'},
+  'KNT(อาจางจ่าย)':{bg:'#dcfce7',tx:'#166534',bd:'#bbf7d0'},   /* ไม่หัก = ANTS (เขียว) */
+  'KNT(คุณกุ้งจ่าย)':{bg:'#fee2e2',tx:'#b91c1c',bd:'#fecaca'},   /* หัก 1% = กนกทอง (แดง) */
   DEF:{bg:'#f1f5f9',tx:'#475569',bd:'#e2e8f0'}
 };
+/* prefix สำหรับรายงานตู้: แยก KNT เป็น อาจางจ่าย(ไม่หัก) / คุณกุ้งจ่าย(หัก 1%) ตาม _WHT_SET */
+function _rptPfx(inv){ const p=getPfx(inv||''); if(p==='KNT') return _WHT_SET.has(_normWhtInv(inv))?'KNT(คุณกุ้งจ่าย)':'KNT(อาจางจ่าย)'; return p; }
 const pst=pfx=>PFXC[pfx]||PFXC.DEF;
 const PRE_PAID=['MONICA 019N','OOCL ZHOUSHAN 291N'];
 const PRE_INV=new Set(['INV001/015/2025(B)','BSW-J-01/2026','BSW-T-01/2026','OGM(A)001/2026','BSW-L-01/2026','INV002/001/2026(A)','TWI60/060/10/25','OGM(A)002/2026','BSW-L-02/2026','SHL-250904-1','INV002/001/2026(B)','OGM(A)003/2026','ANTS-JM001/2026','ANTS-JM002/2026','TWI57/059/23/25','BSW-T-02/2026','OGM(A)004/2026','BSW-L-03/2026','INV001/001/2026','TWI01/049/01/26','OGM(A)005/2026','BSW-L-04/2026','TWI63/060/11/25','OGM(A)006/2026','SHL-251203','ANTS-JM003/2026','TWI61/025/01/25','BSW-J-02/2026','SJ-SN6901002-2026','OGM(A)007/2026','OGM(A)008/2026'].map(normInv));
@@ -6706,7 +6727,7 @@ function renderStatsMain(){
   const notLoadedList=FLAT.filter(d=>!isLoaded(d.inv));
   const plannedVsl=notLoadedList.filter(d=>VESSEL_PLAN[d.inv.toUpperCase()]).length;
   const notPlanned=notLoadedList.filter(d=>!VESSEL_PLAN[d.inv.toUpperCase()]).length;
-  const _kntCard=(LOGGED_USER==='OAK_THIRA')?`<div class="sc sc-click" onclick="openKntManager()" style="border-left-color:#dc2626!important" title="สลับใบ KNT หัก 1% (กนกทอง) / ไม่หัก (ANTS)"><div class="lbl2">⚖️ KNT หัก 1%</div><div class="val" style="color:#dc2626!important">${(typeof _WHT_SET!=='undefined'?_WHT_SET.size:0)}</div><div class="sub2">ใบที่หัก · คลิกจัดการ</div></div>`:'';
+  const _kntCard=(LOGGED_USER==='OAK_THIRA')?`<div class="sc sc-click" onclick="openKntManager()" style="border-left-color:#dc2626!important" title="สลับใบ KNT หัก 1% (กนกทอง) / ไม่หัก (ANTS)"><div class="lbl2">⚖️ KNT หัก 1%</div><div class="val" id="kntCardVal" style="color:#dc2626!important">${(typeof _WHT_SET!=='undefined'?_WHT_SET.size:0)}</div><div class="sub2">ใบที่หัก · คลิกจัดการ</div></div>`:'';
   document.getElementById('sBar').innerHTML=kc('📋 อินวอยซ์ทั้งหมด',ti,'รายการ','#6366f1',null)+kc('✅ ปล่อยเอกสารแล้ว',rel,relC+' ตู้','#10b981',null)+kc('⏳ คงค้าง',pCnt,'ตู้ยังไม่ครบ','#f59e0b','pending')+((USER_ROLE==='transport'||LOGGED_USER==='BOW_ANTS'||LOGGED_USER==='TARN_ANTS')?'':kc('🔖 รอปล่อยเอกสาร',cDone,'อินวอยซ์','#8b5cf6','ctr-done')+kc('🚢 แพลนขึ้นเรือ',plannedVsl,'รายการ','#0ea5e9','planned-vessel')+kc('📭 ยังไม่จัดเรือ',notPlanned,'รายการ','#ef4444','not-loaded'))+_kntCard;   /* YAI (transport) + BOW/TARN: ซ่อน 3 การ์ดนี้ · การ์ด KNT เฉพาะ OAK */
   const pb=document.getElementById('pBadge');if(pb)pb.textContent=(pCnt+cDone)||'';
   const mb=document.getElementById('mBadge');if(mb){const t=pCnt+cDone;mb.textContent=t||'';mb.style.display=t?'inline':'none';}
@@ -13266,7 +13287,7 @@ function _rptDetailData(mNum){
     let mn; if(d.month&&String(d.month).includes('_'))mn=parseInt(String(d.month).split('_')[1]); else if(d.month)mn=parseInt(d.month); else return;
     if(mn!==mNum)return;
     if(_rptPort!=='all'&&portOf(d.inv||'')!==_rptPort)return;   /* กรองท่า */
-    const p=getPfx(d.inv||''); if(!det[p])det[p]=[];
+    const p=_rptPfx(d.inv||''); if(!det[p])det[p]=[];
     /* วันที่ตู้แรกเข้าโรงงาน = factory_date เก่าสุดในบรรดาตู้ของใบนี้ (ISO เทียบ lexicographic = เรียงเวลา) */
     let fd=null; (d.details||[]).forEach(x=>{const iso=x._fdISO||''; if(iso&&(!fd||iso<fd))fd=iso;});
     det[p].push({inv:d.inv||'',vol:parseInt(d.total_expected)||0,fd});
@@ -13340,7 +13361,7 @@ function renderReport(){
       mNum = parseInt(d.month);
     } else return;
     if(isNaN(mNum) || mNum < 1 || mNum > 12) return;
-    const pfx = getPfx(d.inv || '');
+    const pfx = _rptPfx(d.inv || '');
     const vol = parseInt(d.total_expected) || 0;
     if(!pivot[mNum]) pivot[mNum] = {};
     pivot[mNum][pfx] = (pivot[mNum][pfx] || 0) + vol;
