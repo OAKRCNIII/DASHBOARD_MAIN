@@ -840,7 +840,6 @@ body{font-family:'Inter','Segoe UI',system-ui,sans-serif;background:#eef2f7;colo
       <button class="hdr-btn" id="pushBtn" onclick="togglePush()" title="แจ้งเตือนตู้ว่างเหลือน้อยกว่า 50 (เด้งมือถือ)">🔇</button>
       <span id="userChip" style="display:none;"></span>
       <button id="loginLogBtn" onclick="openLoginLog()" style="display:none;padding:5px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f2a52;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;transition:all .15s;" title="ประวัติการล็อกอิน">📜 ล็อกอิน</button>
-      <button id="kntBtn" onclick="openKntManager()" style="display:none;padding:5px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f2a52;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;transition:all .15s;" title="สลับใบ KNT ว่าหัก 1% (กนกทอง) หรือไม่หัก (ANTS)">⚖️ KNT หัก 1%</button>
       <button id="maintBtn" onclick="toggleMaint()" style="display:none;padding:5px 10px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f2a52;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;transition:all .15s;">🟢 เว็บเปิด</button>
       <button id="logoutBtn" onclick="doLogout()" style="display:none;padding:5px 10px;border:1px solid #fca5a5;border-radius:10px;background:#fff1f2;color:#dc2626;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .15s;">🚪 ออกจากระบบ</button>
     </div>
@@ -6707,7 +6706,8 @@ function renderStatsMain(){
   const notLoadedList=FLAT.filter(d=>!isLoaded(d.inv));
   const plannedVsl=notLoadedList.filter(d=>VESSEL_PLAN[d.inv.toUpperCase()]).length;
   const notPlanned=notLoadedList.filter(d=>!VESSEL_PLAN[d.inv.toUpperCase()]).length;
-  document.getElementById('sBar').innerHTML=kc('📋 อินวอยซ์ทั้งหมด',ti,'รายการ','#6366f1',null)+kc('✅ ปล่อยเอกสารแล้ว',rel,relC+' ตู้','#10b981',null)+kc('⏳ คงค้าง',pCnt,'ตู้ยังไม่ครบ','#f59e0b','pending')+((USER_ROLE==='transport'||LOGGED_USER==='BOW_ANTS'||LOGGED_USER==='TARN_ANTS')?'':kc('🔖 รอปล่อยเอกสาร',cDone,'อินวอยซ์','#8b5cf6','ctr-done')+kc('🚢 แพลนขึ้นเรือ',plannedVsl,'รายการ','#0ea5e9','planned-vessel')+kc('📭 ยังไม่จัดเรือ',notPlanned,'รายการ','#ef4444','not-loaded'));   /* YAI (transport) + BOW/TARN: ซ่อน 3 การ์ดนี้ */
+  const _kntCard=(LOGGED_USER==='OAK_THIRA')?`<div class="sc sc-click" onclick="openKntManager()" style="border-left-color:#dc2626!important" title="สลับใบ KNT หัก 1% (กนกทอง) / ไม่หัก (ANTS)"><div class="lbl2">⚖️ KNT หัก 1%</div><div class="val" style="color:#dc2626!important">${(typeof _WHT_SET!=='undefined'?_WHT_SET.size:0)}</div><div class="sub2">ใบที่หัก · คลิกจัดการ</div></div>`:'';
+  document.getElementById('sBar').innerHTML=kc('📋 อินวอยซ์ทั้งหมด',ti,'รายการ','#6366f1',null)+kc('✅ ปล่อยเอกสารแล้ว',rel,relC+' ตู้','#10b981',null)+kc('⏳ คงค้าง',pCnt,'ตู้ยังไม่ครบ','#f59e0b','pending')+((USER_ROLE==='transport'||LOGGED_USER==='BOW_ANTS'||LOGGED_USER==='TARN_ANTS')?'':kc('🔖 รอปล่อยเอกสาร',cDone,'อินวอยซ์','#8b5cf6','ctr-done')+kc('🚢 แพลนขึ้นเรือ',plannedVsl,'รายการ','#0ea5e9','planned-vessel')+kc('📭 ยังไม่จัดเรือ',notPlanned,'รายการ','#ef4444','not-loaded'))+_kntCard;   /* YAI (transport) + BOW/TARN: ซ่อน 3 การ์ดนี้ · การ์ด KNT เฉพาะ OAK */
   const pb=document.getElementById('pBadge');if(pb)pb.textContent=(pCnt+cDone)||'';
   const mb=document.getElementById('mBadge');if(mb){const t=pCnt+cDone;mb.textContent=t||'';mb.style.display=t?'inline':'none';}
 }
