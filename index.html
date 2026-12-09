@@ -8295,7 +8295,7 @@ function _renderBswOut(){
   const Lbase=sm('base'),Lvat=sm('vat'),L3=sm('w3'),L1=sm('w1'); const Lgross=Lbase+Lvat, Lnet=Lgross-L3-L1;
   let billing, plug, billGross=0;
   if(s.vatMode==='excl'){
-    billGross = (s.singleRate ? (Number(s.rate)||0)*(Number(s.ctr)||0) : (s.subFac||[]).reduce((a,f)=>a+(Number(f.rate)||0)*(Number(f.count)||0),0)) + (s.telexSep?telex:0);   /* Σ(เรต×ตู้) แยก VAT · WKP บวก telex แยก (OGM/KNT ไม่บวก) · SHL=เรตเดียว×ตู้ (โรงงานเดียว) */
+    billGross = (s.singleRate ? (Number(s.rate)||0)*(Number(s.ctr)||0) : (s.subFac||[]).reduce((a,f)=>a+(Number(f.rate)||0)*(Number(f.count)||0),0)) + (s.telexSep?telex/1.07:0);   /* Σ(เรต×ตู้) แยก VAT · WKP บวก telex แยก = ฐานไม่รวม VAT (telex/1.07) ให้ตรงใบจริง (RCN 9 ธ.ค.69) · OGM/KNT ไม่บวก · SHL=เรตเดียว×ตู้ */
     billing = billGross - (Number(s.loloCredit)||0);   /* SHL: หักค่า LO/LO รถโรงงาน "ก่อน" คิดค่าพิธีการ → ค่าพิธีการอิงยอดสุทธิ (RCN 23 พ.ย.69) · โรงงานอื่น loloCredit=0 ไม่กระทบ */
     plug = billing + s.insurance - Lbase;   /* X = วางบิลสุทธิ + ประกัน − Σbase (ไม่มี ×7%) */
   } else {
