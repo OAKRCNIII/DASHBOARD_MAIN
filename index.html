@@ -8283,7 +8283,7 @@ function _renderBswOut(){
   const telex=(s.tlx>0?s.tlx:0), rows=[];   /* SURRENDER B/L = ยอด TLX bill จริงเท่านั้น (ไม่มี TLX = ไม่มี surrender ไม่เดา 1,500) RCN 19 พ.ย.69 */
   const vat=(name,gross)=>{ const base=gross/1.07; rows.push({name,base,vat:gross-base,w3:base>=1000?base*0.03:0,w1:0}); };   /* หัก ณ ที่จ่ายเฉพาะยอด ≥ 1,000 */
   const nov=(name,base,w)=>{ rows.push({name,base,vat:0,w3:0,w1:(w===1&&base>=1000)?base*0.01:0}); };
-  nov('OCEAN FREIGHT & OTHER CHARGE', s.ocf, 1);
+  nov('OCEAN FREIGHT & OTHER CHARGE', s.ocf, 0);   /* ไม่หัก ณ ที่จ่าย 1% แล้ว — ค่าระวางเรือ (RCN 9 ธ.ค.69) */
   vat('SURRENDER B/L (Telex)', telex);
   vat('LOCAL CHARGE (ท่าสงขลา)', s.ctic);
   vat('LO/LO (ICD)', s.icd);
