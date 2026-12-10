@@ -5971,11 +5971,16 @@ async function openKntManager(){
   m.style.display='flex'; sum.innerHTML=''; body.innerHTML='<div style="padding:24px;text-align:center;color:#64748b;">กำลังโหลด…</div>';
   try{
     await _loadKntWht();   /* sync ลิสต์ล่าสุดก่อนแสดง */
-    const r=await fetch(`${SB_URL}/rest/v1/transport_bills?invoice_no=ilike.KNT*&select=invoice_no,bill_date,container_no,price,source&limit=5000`,{headers:{apikey:SB_KEY,Authorization:`Bearer ${SB_TOKEN}`,Accept:'application/json'}});
+    const H={apikey:SB_KEY,Authorization:`Bearer ${SB_TOKEN}`,Accept:'application/json'};
+    const [r,ri]=await Promise.all([
+      fetch(`${SB_URL}/rest/v1/transport_bills?invoice_no=ilike.KNT*&select=invoice_no,bill_date,container_no,price,source&limit=5000`,{headers:H}),
+      fetch(`${SB_URL}/rest/v1/invoices?invoice_no=ilike.KNT*&select=invoice_no&limit=5000`,{headers:H})   /* ให้ขึ้นตั้งแต่มีอินวอยซ์ ไม่ต้องรอค่าขนส่ง → ตั้งหัก/ไม่หักล่วงหน้า (RCN 10 ธ.ค.69) */
+    ]);
     if(!r.ok) throw new Error('HTTP '+r.status);
     const rows=await r.json();
     const g=new Map();
     (rows||[]).forEach(x=>{ const k=x.invoice_no; if(!g.has(k)) g.set(k,{inv:k,tubes:new Set(),amt:0,src:x.source,date:x.bill_date}); const o=g.get(k); if(x.container_no)o.tubes.add(x.container_no); o.amt+=Number(x.price)||0; if(x.source)o.src=x.source; if(x.bill_date&&(!o.date||x.bill_date<o.date))o.date=x.bill_date; });
+    if(ri.ok){ const seen=new Set([...g.keys()].map(k=>_normWhtInv(k))); (await ri.json()||[]).forEach(x=>{ const nk=_normWhtInv(x.invoice_no); if(nk&&!seen.has(nk)){ seen.add(nk); g.set(x.invoice_no,{inv:x.invoice_no,tubes:new Set(),amt:0,src:'รอขนส่ง',date:null,noTr:true}); } }); }   /* อินวอยซ์ที่ยังไม่มีใบค่าขนส่ง = ตู้/ยอด 0 · ไฟล์ "รอขนส่ง" · สลับได้ */
     const list=[...g.values()].sort((a,b)=>a.inv.localeCompare(b.inv,'th'));
     let out='<table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#f1f5f9;position:sticky;top:0;z-index:1;">'
       +['อินวอยซ์','ไฟล์','ตู้','ยอด (gross)','สถานะ / ผู้หัก','สลับ'].map((x,i)=>`<th style="text-align:${i>=2&&i<=3?'right':'left'};padding:8px 10px;font-weight:800;color:#334155;border-bottom:1px solid #e2e8f0;white-space:nowrap;">${x}</th>`).join('')+'</tr></thead><tbody>';
