@@ -8047,7 +8047,7 @@ async function renderSkhAccount(){
       const _html=`<div id="${cid(inv.invoice_no)}" style="border:1px solid #e2e8f0;border-left:5px solid ${_stripe};border-radius:10px;margin-bottom:10px;overflow:hidden;transition:box-shadow .2s;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:#f8fafc;border-bottom:1px solid #eef2f7;">
           <span style="font-weight:800;font-size:13px;color:#0f2a52;">📄 ${h(inv.invoice_no)}</span>
-          <span style="display:flex;gap:6px;align-items:center;">${/^(BSW|INV|KNT|NMP|OGM|WKP|SHL)/i.test(inv.invoice_no)?`<button onclick="openBswBill('${_q(inv.invoice_no)}')" title="ออก Draft ใบวางบิลเงินทดลองจ่าย" style="font-size:10px;padding:2px 9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer;font-weight:700;">🧾 ใบวางบิล</button>`:''}<span style="font-weight:700;padding:2px 10px;border-radius:8px;font-size:11px;background:${st.bg};color:${st.c};">${st.t}</span></span></div>
+          <span style="display:flex;gap:6px;align-items:center;">${/^(BSW|INV|KNT|NMP|OGM|WKP|SHL|ID|NT)/i.test(inv.invoice_no)?`<button onclick="openBswBill('${_q(inv.invoice_no)}')" title="ออก Draft ใบวางบิลเงินทดลองจ่าย" style="font-size:10px;padding:2px 9px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer;font-weight:700;">🧾 ใบวางบิล</button>`:''}<span style="font-weight:700;padding:2px 10px;border-radius:8px;font-size:11px;background:${st.bg};color:${st.c};">${st.t}</span></span></div>
         <table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr style="background:#eef2f7;color:#64748b;font-size:9.5px;"><th style="padding:3px 10px;text-align:left;">ประเภท</th><th style="padding:3px 10px;text-align:right;">ยอดก่อนหัก</th><th style="padding:3px 10px;text-align:right;">หัก</th><th style="padding:3px 10px;text-align:right;">สุทธิ</th><th style="padding:3px 10px;text-align:right;">สลิป</th><th style="padding:3px 10px;text-align:center;">สถานะ</th><th style="padding:3px 10px;text-align:center;">หัก ณ ที่จ่าย</th></tr></thead><tbody>${rows}${icdRow}</tbody></table>
       </div>`;
       return {k:st.k, etd:_etdNum(inv.invoice_no), inv:inv.invoice_no, html:_html};
@@ -8318,7 +8318,7 @@ function _renderBswOut(){
   const _loloCr=_r2(s.loloCredit||0);   /* ค่า LO/LO รถโรงงาน — หักจาก billing ก่อนคิดค่าพิธีการแล้ว (ยุบในค่าพิธีการ) ไม่หักซ้ำใน grand */
   const grand=_r2(Lbase)+_r2(Lvat)+_r2(pith)+_r2(Rvat);   /* ยอดรวม(รวม VAT) = ผลรวมช่องที่ปัดแล้ว (ค่าพิธีการต่ำลงเพราะหัก LO/LO ไปแล้ว) */
   const whtTot=_r2(L3)+_r2(L1)+_r2(R3), netRecv=grand-whtTot, margin=billing-grandF;
-  const _FACCO={BSW:'BANSONG PARAWOOD CO.,LTD.',INV:'THE ONE PARAWOOD CO.,LTD.',KNT:'KANOKTHONG INTERTRADE CO.,LTD',NMP:'NAMUANGPHET PARAWOOD CO.,LTD',OGM:'ONE GOLD MARKETING CO.,LTD',SHL:'S.H.L. PARAWOOD CO.,LTD.',WKP:'WORAKIAT PANICH CO.,LTD.'};
+  const _FACCO={BSW:'BANSONG PARAWOOD CO.,LTD.',INV:'THE ONE PARAWOOD CO.,LTD.',KNT:'KANOKTHONG INTERTRADE CO.,LTD',NMP:'NAMUANGPHET PARAWOOD CO.,LTD',OGM:'ONE GOLD MARKETING CO.,LTD',SHL:'S.H.L. PARAWOOD CO.,LTD.',WKP:'WORAKIAT PANICH CO.,LTD.',ID:'NANTA CONC.',NT:'NANTA CONC.'}   /* ID/NT = NANTA — placeholder รอชื่อบริษัทเต็ม (RCN 10 ธ.ค.69) */;
   const co=_FACCO[String(s.inv).slice(0,3).toUpperCase()]||'BANSONG PARAWOOD CO.,LTD.';
   const N=s.ctr, bOf=i=>(rows[i]?rows[i].base:0);
   const cOCEAN=bOf(0),cTELEX=bOf(1),cLOCAL=bOf(2),cLOLO=bOf(3),cINS=bOf(5),cTRANS=bOf(6), oceanTot=cOCEAN+cTELEX;
