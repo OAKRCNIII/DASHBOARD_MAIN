@@ -8318,7 +8318,7 @@ function _renderBswOut(){
   const _loloCr=_r2(s.loloCredit||0);   /* ค่า LO/LO รถโรงงาน — หักจาก billing ก่อนคิดค่าพิธีการแล้ว (ยุบในค่าพิธีการ) ไม่หักซ้ำใน grand */
   const grand=_r2(Lbase)+_r2(Lvat)+_r2(pith)+_r2(Rvat);   /* ยอดรวม(รวม VAT) = ผลรวมช่องที่ปัดแล้ว (ค่าพิธีการต่ำลงเพราะหัก LO/LO ไปแล้ว) */
   const whtTot=_r2(L3)+_r2(L1)+_r2(R3), netRecv=grand-whtTot, margin=billing-grandF;
-  const _FACCO={BSW:'BANSONG PARAWOOD CO.,LTD.',INV:'THE ONE PARAWOOD CO.,LTD.',KNT:'KANOKTHONG INTERTRADE CO.,LTD',NMP:'NAMUANGPHET PARAWOOD CO.,LTD',OGM:'ONE GOLD MARKETING CO.,LTD',SHL:'S.H.L. PARAWOOD CO.,LTD.',WKP:'WORAKIAT PANICH CO.,LTD.',ID:'NANTA CONC.',NT:'NANTA CONC.'}   /* ID/NT = NANTA — placeholder รอชื่อบริษัทเต็ม (RCN 10 ธ.ค.69) */;
+  const _FACCO={BSW:'BANSONG PARAWOOD CO.,LTD.',INV:'THE ONE PARAWOOD CO.,LTD.',KNT:'KANOKTHONG INTERTRADE CO.,LTD',NMP:'NAMUANGPHET PARAWOOD CO.,LTD',OGM:'ONE GOLD MARKETING CO.,LTD',SHL:'S.H.L. PARAWOOD CO.,LTD.',WKP:'WORAKIAT PANICH CO.,LTD.',ID:'INDO-CHINA PARAWOOD DEVELOPMENT CO.,LTD.',NT:'NANTA CONC.'}   /* ID = INDO-CHINA PARAWOOD DEVELOPMENT (RCN 10 ธ.ค.69) · NT = NANTA placeholder รอชื่อเต็ม */;
   const co=_FACCO[String(s.inv).slice(0,3).toUpperCase()]||'BANSONG PARAWOOD CO.,LTD.';
   const N=s.ctr, bOf=i=>(rows[i]?rows[i].base:0);
   const cOCEAN=bOf(0),cTELEX=bOf(1),cLOCAL=bOf(2),cLOLO=bOf(3),cINS=bOf(5),cTRANS=bOf(6), oceanTot=cOCEAN+cTELEX;
