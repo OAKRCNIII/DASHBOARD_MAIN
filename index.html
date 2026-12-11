@@ -8054,7 +8054,7 @@ async function renderSkhAccount(){
           <td style="padding:4px 10px;text-align:right;font-weight:700;">${fmt(gross)}</td>
           <td style="padding:4px 10px;text-align:right;color:#b45309;font-size:11px;">${whtSum?fmt(whtSum):'—'}</td>
           <td style="padding:4px 10px;text-align:right;color:#475569;">${bs.length?fmt(grandSum):fmt(null)}</td>
-          <td style="padding:4px 10px;text-align:right;">${(_ooclRow(T)&&T==='TLX'&&_ooclDone)?'<span style="font-size:9px;color:#16a34a;">↑ รวม OCF</span>':fmt(sp)}</td>
+          <td style="padding:4px 10px;text-align:right;">${(_ooclRow(T)&&_ooclDone)?(T==='TLX'?'<span style="font-size:9px;color:#16a34a;">↑ รวม OCF</span>':fmt(sp)+'<div style="font-size:8px;color:#16a34a;font-weight:600;">โอนรวม OCF+TLX</div>'):fmt(sp)}</td>
           <td style="padding:4px 10px;text-align:center;"><span style="font-size:9.5px;font-weight:700;padding:1px 7px;border-radius:7px;background:${ts.bg};color:${ts.c};white-space:nowrap;">${ts.t}</span></td>
           <td style="padding:4px 10px;text-align:center;">${whtBtn}</td></tr>`;
       }).join('');
