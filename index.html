@@ -7977,10 +7977,15 @@ async function renderSkhAccount(){
       if(!lines.length) return {k:'none',t:'⚪ ยังไม่มีบิล',c:'#64748b',bg:'#f1f5f9'};
       const vis=lines.filter(b=>{const n=nByKey.get(normInv(inv)+'|'+b.type);return !(n&&n.settled);});   /* ปิดแล้ว (หมายเหตุ settled) = ไม่คิดสถานะ */
       if(!vis.length) return {k:'full',t:'✅ ปิดแล้ว (หมายเหตุ)',c:'#166534',bg:'#dcfce7'};
-      const byT={}; for(const b of vis){ const o=byT[b.type]||(byT[b.type]={g:0,b});o.g+=Number(b.grand_total)||0; }   /* รวม grand_total ต่อ type (บิลแยกหลายใบ เช่น WATR main+（A)) */
+      /* OOCL วางบิล+จ่ายรวม OCF+TLX ใบเดียว (โอนครั้งเดียว) → เทียบยอดรวม 2 ก้อนกับสลิปรวม ไม่แยก type (RCN 11 ธ.ค.69) */
+      const _oL=vis.filter(b=>b.vendor==='OOCL'&&(b.type==='OCF'||b.type==='TLX'));
+      const _oG=_oL.reduce((s,x)=>s+(Number(x.grand_total)||0),0);
+      const _oSp=_oL.length?(_expSum(inv,'OCF')+_expSum(inv,'TLX')):0;
+      const byT={}; for(const b of vis){ if(b.vendor==='OOCL'&&(b.type==='OCF'||b.type==='TLX'))continue; const o=byT[b.type]||(byT[b.type]={g:0,b});o.g+=Number(b.grand_total)||0; }   /* รวม grand_total ต่อ type (บิลแยกหลายใบ เช่น WATR main+（A)) · OOCL OCF/TLX คิดรวมด้านล่าง */
       let anyWait=false,anyMis=false;
       /* เทียบยอดรวมสด (paidOf = สลิปจริง) กับ grand_total รวม — ไม่ใช้สตริงสถานะรายบิลที่ค้าง (เช่น BSW-T-34 บิล 2,500 slip_paid=2,750 เพราะ (A) ไม่ได้แยกสลิป แต่รวมจริง 2,750=2,750 ตรง) RCN 19 พ.ย.69 */
       for(const T in byT){ const o=byT[T]; const sp=paidOf(inv,o.b); if(sp==null)anyWait=true; else if(Math.abs(sp-o.g)>0.01)anyMis=true; }
+      if(_oL.length){ if(_oSp<=0.01)anyWait=true; else if(Math.abs(_oSp-_oG)>0.01)anyMis=true; }   /* OOCL: สลิปรวม vs ยอดรวม OCF+TLX */
       const REQ=['OCF','CTIC','WATR'];   /* บิลที่ต้องมีทุกใบสงขลา (RCN 17 พ.ย.69) — ขาด = รอบิล ไม่นับจ่ายครบ · TLX ไม่บังคับ (มีเฉพาะที่ surrender) */
       const _have=new Set(lines.map(b=>b.type));
       const _miss=REQ.filter(T=>!_have.has(T) && !((nByKey.get(normInv(inv)+'|'+T)||{}).settled));   /* required ที่ยังไม่มีบิล + ไม่ได้ปิด (settled) */
@@ -7995,6 +8000,13 @@ async function renderSkhAccount(){
     const _cardArr=monthInvs.map(inv=>{
       const k=normInv(inv.invoice_no); const lines=bByInv.get(k)||[]; const icd=lByInv.get(k)||0;
       const st=stOf(lines,inv.invoice_no);
+      /* OOCL วางบิล+จ่ายรวม OCF+TLX ใบเดียว (โอนครั้งเดียว) → เทียบยอดรวม 2 ก้อนกับสลิปรวม (RCN 11 ธ.ค.69) */
+      const _ooclL=lines.filter(l=>l.vendor==='OOCL'&&(l.type==='OCF'||l.type==='TLX'));
+      const _hasOocl=_ooclL.length>0;
+      const _ooclG=_ooclL.reduce((s,x)=>s+(Number(x.grand_total)||0),0);
+      const _ooclSp=_hasOocl?(_expSum(inv.invoice_no,'OCF')+_expSum(inv.invoice_no,'TLX')):0;
+      const _ooclRow=T=>_hasOocl&&(T==='OCF'||T==='TLX');
+      const _ooclDone=_hasOocl&&_ooclSp>0.01&&Math.abs(_ooclSp-_ooclG)<=0.01;
       if(st.k==='none')c0++; else if(st.k==='mismatch')c1++; else if(st.k==='wait')c2++; else c3++;
       const _q=s=>String(s==null?'':s).replace(/['"\\<>]/g,'');
       const btnS='font-size:9px;padding:1px 7px;border-radius:5px;cursor:pointer;font-weight:700;font-family:inherit;';
@@ -8015,6 +8027,13 @@ async function renderSkhAccount(){
         const note=nByKey.get(k+'|'+T); const settled=!!(note&&note.settled);
         let ts;
         if(!bs.length) ts={t:'ยังไม่วางบิล',c:'#94a3b8',bg:'#f1f5f9'};
+        else if(_ooclRow(T)){   /* OOCL: OCF+TLX จ่ายรวมครั้งเดียว → เทียบยอดรวม 2 ก้อนกับสลิปรวม */
+          const anyMis=bs.some(x=>/⚠️|ไม่ตรง/.test(x.status||''));
+          if(_ooclSp<=0.01) ts=anyMis?{t:'⚠️ ไม่ตรง',c:'#b45309',bg:'#fef3c7'}:{t:'📋 รอจ่าย',c:'#1d4ed8',bg:'#dbeafe'};
+          else if(Math.abs(_ooclSp-_ooclG)<=0.01) ts={t:T==='TLX'?'✅ จ่ายแล้ว (รวม OCF)':'✅ จ่ายแล้ว',c:'#166534',bg:'#dcfce7'};
+          else if(_ooclSp<_ooclG) ts={t:'⚠️ จ่ายไม่ครบ',c:'#b45309',bg:'#fef3c7'};
+          else ts={t:'⚠️ เกินยอด',c:'#b45309',bg:'#fef3c7'};
+        }
         else { const anyMis=bs.some(x=>/⚠️|ไม่ตรง/.test(x.status||''));
           if(sp==null) ts=anyMis?{t:'⚠️ ไม่ตรง',c:'#b45309',bg:'#fef3c7'}:{t:'📋 รอจ่าย',c:'#1d4ed8',bg:'#dbeafe'};
           else if(Math.abs(sp-grandSum)<=0.01) ts={t:'✅ จ่ายแล้ว',c:'#166534',bg:'#dcfce7'};
@@ -8022,7 +8041,7 @@ async function renderSkhAccount(){
           else ts={t:'⚠️ เกินยอด',c:'#b45309',bg:'#fef3c7'};
         }
         if(settled) ts={t:'✅ ปิดแล้ว',c:'#166534',bg:'#dcfce7'};   /* หมายเหตุ settled = ปิดแล้ว (จ่ายรวมในใบอื่น) */
-        if(bs.length && grandSum>0 && !settled && (sp==null || sp<grandSum-0.01)) pendByType[T].push({inv:inv.invoice_no,amt:grandSum,paid:(sp!=null&&sp>0.01)?sp:0});   /* รอจ่าย/จ่ายไม่ครบ */
+        if(bs.length && grandSum>0 && !settled && !(_ooclRow(T)&&_ooclDone) && (sp==null || sp<grandSum-0.01)) pendByType[T].push({inv:inv.invoice_no,amt:grandSum,paid:(sp!=null&&sp>0.01)?sp:0});   /* รอจ่าย/จ่ายไม่ครบ · OOCL จ่ายรวมครบแล้ว=ไม่ขึ้น */
         const gross=bs.length?grandSum+whtSum:null;
         const nSlip=_expItems(inv.invoice_no,T).filter(s=>s.has_photo).length;   /* รวมไฟล์แนบ (บิล+ใบเสร็จ+สลิป) → ปุ่มเดียว 📎 */
         const nFiles=bs.filter(x=>x.pdf_att).length+bs.filter(x=>x.receipt_att).length+nSlip;
@@ -8035,7 +8054,7 @@ async function renderSkhAccount(){
           <td style="padding:4px 10px;text-align:right;font-weight:700;">${fmt(gross)}</td>
           <td style="padding:4px 10px;text-align:right;color:#b45309;font-size:11px;">${whtSum?fmt(whtSum):'—'}</td>
           <td style="padding:4px 10px;text-align:right;color:#475569;">${bs.length?fmt(grandSum):fmt(null)}</td>
-          <td style="padding:4px 10px;text-align:right;">${fmt(sp)}</td>
+          <td style="padding:4px 10px;text-align:right;">${(_ooclRow(T)&&T==='TLX'&&_ooclDone)?'<span style="font-size:9px;color:#16a34a;">↑ รวม OCF</span>':fmt(sp)}</td>
           <td style="padding:4px 10px;text-align:center;"><span style="font-size:9.5px;font-weight:700;padding:1px 7px;border-radius:7px;background:${ts.bg};color:${ts.c};white-space:nowrap;">${ts.t}</span></td>
           <td style="padding:4px 10px;text-align:center;">${whtBtn}</td></tr>`;
       }).join('');
