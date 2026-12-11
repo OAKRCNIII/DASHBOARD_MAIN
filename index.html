@@ -3920,12 +3920,34 @@ async function _icdManualSettle(){
 }
 function _printIcdCar(){ const body=document.getElementById('icdCarBody'); if(!body)return; const w=window.open('','_blank'); if(!w)return; const per=_icdCarMonth?_icdMoName(_icdCarMonth):'ทั้งหมด (สะสม)'; w.document.write(`<!DOCTYPE html><meta charset="utf-8"><title>ICD ต่อขนส่ง</title><style>table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:12px;}th,td{border:1px solid #cbd5e1;padding:5px 7px;}@page{margin:12mm;}</style><body style="font-family:Tahoma,sans-serif;color:#0f172a;"><h2 style="text-align:center;margin:0 0 4px;">ICD ต่อขนส่ง — ท่าเรือสงขลา</h2><div style="text-align:center;color:#64748b;margin-bottom:14px;">${per}</div>${body.innerHTML}</body>`); w.document.close(); w.focus(); setTimeout(()=>w.print(),300); }
 
-/* 📅 รายงานค่ายกตู้ ICD เรียงตามวันที่วางบิล (วันที่ · เลขบิล · ขนส่ง · ยอดรวม) — RCN 25 พ.ย.69 */
+/* 📅 รายงานค่ายกตู้ ICD ตามวันที่วางบิล — เปิด dialog เลือกเดือน "ตามวันที่วางบิล" (billed_date) แยกจากแผงหลักที่ยึดวันรับตู้ (RCN 11 ธ.ค.69) */
 function _icdBillDateReport(){
   const all=(_icdCarRows||[]).filter(r=>r.settle_bill_no && r.billed_date && _carrierOf(r.truck_plate)!=='SHL');
-  /* กรองด้วยเดือน "วันรับตู้" (receipt_date) ให้เท่าแผง — ไม่ใช่เดือนวันวางบิล (บิลวางข้ามเดือนได้ เช่น US 02 วางบิล 31/10 ตู้รับ พ.ย.) RCN 25 พ.ย.69 · ยังเรียงตามวันวางบิล */
-  const rows=_icdCarMonth?all.filter(r=>_icdYm(r.receipt_date)===_icdCarMonth):all;
-  if(!rows.length){ alert('ไม่มีบิลที่ปิดแล้ว (มีวันที่วางบิล) ในช่วงนี้'); return; }
+  if(!all.length){ alert('ยังไม่มีบิลที่ปิดแล้ว (มีวันที่วางบิล)'); return; }
+  const months=[...new Set(all.map(r=>_icdYm(r.billed_date)).filter(Boolean))].sort().reverse();   /* เดือน "ตามวันที่วางบิล" (billed_date) ไม่ใช่วันรับตู้ */
+  const _nd=new Date(), _nowYm=_nd.getFullYear()+'-'+String(_nd.getMonth()+1).padStart(2,'0');
+  const def=months.includes(_nowYm)?_nowYm:(months[0]||'');
+  let bg=document.getElementById('icdBdBg');
+  if(!bg){ bg=document.createElement('div'); bg.id='icdBdBg';
+    bg.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9400;align-items:center;justify-content:center;padding:14px;';
+    bg.addEventListener('click',e=>{if(e.target===bg)bg.style.display='none';});
+    document.body.appendChild(bg); }
+  bg.innerHTML=`<div onclick="event.stopPropagation()" style="background:#fff;border-radius:14px;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden;">
+    <div style="padding:13px 16px;background:#ecfeff;border-bottom:1px solid #e8edf5;display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:13px;font-weight:800;color:#0e7490;">📅 รายงานตามวันที่วางบิล</span>
+      <button onclick="document.getElementById('icdBdBg').style.display='none'" style="background:none;border:none;font-size:17px;cursor:pointer;color:#94a3b8;">✕</button></div>
+    <div style="padding:16px;">
+      <div style="font-size:11.5px;color:#64748b;margin-bottom:8px;">เลือกเดือน <b style="color:#0e7490;">ตามวันที่วางบิล</b> (แยกจากเดือนวันรับตู้ของแผงหลัก)</div>
+      <select id="icdBdSel" style="width:100%;font-size:14px;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-family:inherit;">${months.map(m=>`<option value="${m}"${m===def?' selected':''}>${_icdMoName(m)}</option>`).join('')}</select>
+      <button onclick="_icdBillDateDo(document.getElementById('icdBdSel').value)" style="width:100%;margin-top:14px;padding:9px;border:none;border-radius:8px;background:#0e7490;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">🖨️ พิมพ์รายงาน</button>
+    </div></div>`;
+  bg.style.display='flex';
+}
+/* สร้าง+พิมพ์รายงาน ตามเดือน "วันที่วางบิล" ที่เลือก (billed_date) */
+function _icdBillDateDo(ym){
+  const all=(_icdCarRows||[]).filter(r=>r.settle_bill_no && r.billed_date && _carrierOf(r.truck_plate)!=='SHL');
+  const rows=ym?all.filter(r=>_icdYm(r.billed_date)===ym):all;   /* กรองด้วยเดือนวันที่วางบิล (billed_date) — ตู้รับ พ.ย. วางบิล ธ.ค. จะอยู่ ธ.ค. */
+  if(!rows.length){ alert('ไม่มีบิลในเดือนนี้'); return; }
   const byBill=new Map();
   rows.forEach(r=>{ const k=r.settle_bill_no; if(!byBill.has(k))byBill.set(k,{bill:k,date:r.billed_date,carrier:_carrierOf(r.truck_plate)||'',total:0,ctr:0}); const o=byBill.get(k); o.total+=Number(r.amount_total)||0; o.ctr++; });
   const list=[...byBill.values()].sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.bill).localeCompare(String(b.bill)));
@@ -3933,10 +3955,11 @@ function _icdBillDateReport(){
   const dt=s=>{const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(+m[3])+'/'+(+m[2]):h(s);};
   let grand=0,gctr=0;
   const trs=list.map((r,i)=>{ grand+=r.total; gctr+=r.ctr; return `<tr><td class="c">${i+1}</td><td class="c b">${dt(r.date)}</td><td class="b">${h(r.bill)}</td><td>${h(r.carrier)}</td><td class="c">${r.ctr}</td><td class="r">${fmt(r.total)}</td></tr>`; }).join('');
-  const per=_icdCarMonth?_icdMoName(_icdCarMonth):'ทั้งหมด (สะสม)';
+  const per=ym?_icdMoName(ym):'ทั้งหมด (สะสม)';
   const w=window.open('','_blank'); if(!w){ alert('⚠️ อนุญาต Pop-up ก่อนครับ'); return; }
   w.document.write(`<!DOCTYPE html><meta charset="utf-8"><title>ค่ายกตู้ ICD เรียงตามวันที่วางบิล</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet"><style>*{font-family:'Sarabun',Tahoma,sans-serif;}table{width:100%;border-collapse:collapse;font-size:13px;}th,td{border:1px solid #000;padding:5px 8px;}th{background:#eef2f7;font-weight:800;}.c{text-align:center;}.r{text-align:right;}.b{font-weight:700;}@page{size:A4 portrait;margin:14mm;}</style><body style="color:#000;"><h2 style="text-align:center;margin:0 0 2px;">ค่ายกตู้ ICD — เรียงตามวันที่วางบิล</h2><div style="text-align:center;color:#555;margin-bottom:12px;">ท่าเรือสงขลา · ${h(per)}</div><table><thead><tr><th style="width:7%">ลำดับ</th><th style="width:13%">วันที่วางบิล</th><th>เลขที่วางบิล</th><th>ขนส่ง</th><th style="width:9%">ตู้</th><th style="width:19%">ยอดรวม (฿)</th></tr></thead><tbody>${trs}</tbody><tfoot><tr style="font-weight:800;background:#f8fafc;"><td colspan="4" class="r">รวม ${list.length} ใบ</td><td class="c">${gctr}</td><td class="r">${fmt(grand)}</td></tr></tfoot></table></body>`);
   w.document.close(); w.focus(); setTimeout(()=>w.print(),350);
+  const _bd=document.getElementById('icdBdBg'); if(_bd)_bd.style.display='none';   /* ปิด dialog เลือกเดือนหลังสั่งพิมพ์ */
 }
 
 /* ══ ค่ายกตู้ ICD (ท่าสงขลา) — ใบเสร็จ LIFT ON/OFF จากบอท LINE ══ */
