@@ -7991,7 +7991,8 @@ async function renderSkhAccount(){
       else lByInv.set(k,(lByInv.get(k)||0)+amt); });
     window._GBILL=bills; bills.forEach((b,i)=>{b.__ix=i; b.mail_at=b.bill_date;});   /* ให้ _gbillPdf/_gbillWht ใช้ได้ */
     const fmt=n=>n==null?'—':Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
-    const typeC={OCF:'#15803d',TLX:'#1d4ed8',CTIC:'#0369a1',WATR:'#b45309'};
+    const typeC={OCF:'#15803d',TLX:'#1d4ed8',CTIC:'#0369a1',WATR:'#b45309',ICD:'#7c3aed'};
+    const typeLabel={ICD:'ICD(YING)'};   /* ICD(YING) = ค่าบริการตัวแทน OOCL สงขลา 700/ตู้ (คนละตัวกับแถว "ICD ค่ายกตู้") RCN 16 ธ.ค.69 */
     /* ยอดจ่ายสด: สลิปจาก skh_expense_payments ก่อน (อัพแล้วเห็นเลย ไม่ต้องรอ SYNC Gmail) · ไม่มีค่อยใช้ slip_paid ที่ SYNC เก็บ */
     const paidOf=(inv,b)=>{ const its=_expItems(inv,b.type); if(its.length) return its.reduce((s,x)=>s+(Number(x.amount)||0),0); return b.slip_paid!=null?Number(b.slip_paid):null; };
     const stOf=(lines,inv)=>{   /* สถานะดูจากบิลผู้ขาย (OCF/TLX/CTIC/คุณวัส) · ICD เป็นข้อมูลเสริม ไม่คิดสถานะ */
@@ -8015,7 +8016,7 @@ async function renderSkhAccount(){
       return {k:'full',t:'✅ จ่ายครบ ยอดตรง',c:'#166534',bg:'#dcfce7'};
     };
     let c0=0,c1=0,c2=0,c3=0;
-    const pendByType={OCF:[],CTIC:[],TLX:[],WATR:[]};   /* รอจ่ายแยกประเภท → รายอินวอยซ์ */
+    const pendByType={OCF:[],CTIC:[],TLX:[],WATR:[],ICD:[]};   /* รอจ่ายแยกประเภท → รายอินวอยซ์ */
     const cid=iv=>'skhcard_'+normInv(iv).replace(/[^A-Za-z0-9]/g,'_');
     const _etdNum=inv=>{ let d=''; const vr=VESSEL.find(r=>normInv(r.inv)===normInv(inv)); if(vr&&vr.date)d=vr.date; else{const vp=VESSEL_PLAN[String(inv||'').toUpperCase()]; if(vp&&vp.etd)d=vp.etd;} if(!d)return Infinity; const t=pDate(d); return (t&&!isNaN(t))?t:Infinity; };   /* เรียงตามวันเรือออก: ยังไม่ขึ้นเรือ=บนสุด · เรือออกก่อน=ล่างสุด */
     const _cardArr=monthInvs.map(inv=>{
@@ -8040,7 +8041,7 @@ async function renderSkhAccount(){
         return {t:'⚠️ เกินยอด',c:'#b45309',bg:'#fef3c7'};
       };
       const slipBtnFor=T=>{ const its=_expItems(inv.invoice_no,T).filter(s=>s.has_photo); if(!its.length)return ''; const n=its.length; return `<button onclick="openExpList('${_q(inv.invoice_no)}','${T}')" title="ดู/จัดการสลิปโอน${n>1?' ('+n+' ใบ)':''} — ลบใบที่ผิดได้" style="${btnS}border:1px solid #bae6fd;background:#f0f9ff;color:#0369a1;">💸${n>1?`<sup style="font-size:8px;font-weight:700;">${n}</sup>`:''}</button>`; };
-      const rows=['OCF','TLX','CTIC','WATR'].map(T=>{
+      const rows=['OCF','TLX','CTIC','WATR','ICD'].map(T=>{
         const bs=lines.filter(l=>l.type===T); const b=bs[0]||null;   /* รวมทุกบิลต่อ type (คุณวัสอาจวางแยก 2 บิล เช่น BSW-T-34 2,500+250) */
         const grandSum=bs.reduce((s,x)=>s+(Number(x.grand_total)||0),0);
         const whtSum=bs.reduce((s,x)=>s+(Number(x.wht_amount)||0),0);
@@ -8071,7 +8072,7 @@ async function renderSkhAccount(){
         const noteBtn=`<button onclick="openBillNote('${_q(inv.invoice_no)}','${T}')" title="${note?'แก้หมายเหตุ':'เพิ่มหมายเหตุ'}" style="${btnS}border:1px solid ${note?'#fde68a':'#e5e7eb'};background:${note?'#fffbeb':'#f8fafc'};color:${note?'#b45309':'#9ca3af'};">📝</button>`;
         const multi=bs.length>1?`<span style="font-size:8px;font-weight:700;color:#7c3aed;background:#f5f3ff;border-radius:5px;padding:0 5px;margin-left:3px;" title="${bs.length} บิลรวมกัน">รวม ${bs.length}</span>`:'';
         return `<tr style="border-top:1px solid #f1f5f9;${bs.length||note?'':'opacity:.55;'}">
-          <td style="padding:4px 10px;white-space:nowrap;"><b style="color:${typeC[T]};font-size:11px;">${T}</b>${multi} ${filesBtn}${noteBtn}${note?`<div style="font-size:9px;color:#b45309;margin-top:3px;white-space:normal;max-width:240px;line-height:1.35;">📝 ${h(note.note)}${settled?' <span style="color:#166534;font-weight:700;">· ปิดแล้ว</span>':''}</div>`:''}</td>
+          <td style="padding:4px 10px;white-space:nowrap;"><b style="color:${typeC[T]};font-size:11px;">${typeLabel[T]||T}</b>${T==='ICD'?' <span style="font-size:9px;color:#94a3b8;">ค่าบริการ OOCL 700/ตู้</span>':''}${multi} ${filesBtn}${noteBtn}${note?`<div style="font-size:9px;color:#b45309;margin-top:3px;white-space:normal;max-width:240px;line-height:1.35;">📝 ${h(note.note)}${settled?' <span style="color:#166534;font-weight:700;">· ปิดแล้ว</span>':''}</div>`:''}</td>
           <td style="padding:4px 10px;text-align:right;font-weight:700;">${fmt(gross)}</td>
           <td style="padding:4px 10px;text-align:right;color:#b45309;font-size:11px;">${whtSum?fmt(whtSum):'—'}</td>
           <td style="padding:4px 10px;text-align:right;color:#475569;">${bs.length?fmt(grandSum):fmt(null)}</td>
