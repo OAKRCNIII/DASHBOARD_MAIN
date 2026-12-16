@@ -8108,7 +8108,7 @@ async function renderSkhAccount(){
     if(!cards && monthInvs.length) cards=`<div style="padding:24px;text-align:center;color:#16a34a;font-weight:700;">✅ ไม่มีรายการที่ต้องทำ — จ่ายครบหมดแล้ว</div>`;
     const moOpts='<option value="ALL"'+(_skhAcctMonth==='ALL'?' selected':'')+'>ทั้งหมด (ทุกเดือน)</option>'+months.map(m=>{const[y,mm]=m.split('-');return `<option value="${m}"${m===_skhAcctMonth?' selected':''}>${_ICD_MON[(+mm)-1]} ${(+y)+543}</option>`;}).join('');
     const pendPanel=(()=>{
-      const parts=['OCF','CTIC','TLX','WATR'].filter(T=>pendByType[T].length).map(T=>{
+      const parts=['OCF','CTIC','TLX','WATR','ICD'].filter(T=>pendByType[T].length).map(T=>{
         const list=pendByType[T], tot=list.reduce((s,x)=>s+((Number(x.amt)||0)-(Number(x.paid)||0)),0);   /* ยอดค้างรวม (เหลือจ่าย) */
         const det=list.map(x=>`<div onclick="var el=document.getElementById('${cid(x.inv)}');if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.style.boxShadow='0 0 0 3px #1d4ed8';setTimeout(function(){el.style.boxShadow='';},1600);}" style="display:flex;justify-content:space-between;gap:12px;padding:4px 10px;font-size:11px;cursor:pointer;border-top:1px solid #f1f5f9;" onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background=''"><span style="font-weight:700;">${h(x.inv)}${x.paid>0.01?' <span style="font-size:9px;color:#b45309;background:#fef3c7;padding:0 4px;border-radius:4px;">จ่ายไม่ครบ</span>':''}</span><span style="color:#475569;">${x.paid>0.01?'ค้าง '+fmt(x.amt-x.paid):fmt(x.amt)}</span></div>`).join('');
         return `<div style="display:inline-block;vertical-align:top;">
