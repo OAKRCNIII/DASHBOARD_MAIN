@@ -8265,7 +8265,7 @@ function _bswRender(startInv, group, keep){
   if(c2.vat==='excl'&&trDetailsAll.length){ const fm=new Map(); trDetailsAll.forEach(d=>{ const m=d&&d.trMatch; if(m&&!m._prePaid&&!m._factoryTruck){ const f=m.factory||'ไม่ระบุ'; fm.set(f,(fm.get(f)||0)+1); } }); subFac=[...fm.entries()].map(([factory,count])=>({factory,count,rate:(keep.rates&&keep.rates[factory]!=null)?keep.rates[factory]:_dsr(factory)}));
     const _ord=f=>{ for(let i=0;i<SELL_RATE.length;i++){ if(String(f||'').includes(SELL_RATE[i][0]))return i; } return 99; };   /* เรียง นาวา→นาเมือง→กนก ตาม SELL_RATE */
     subFac.sort((a,b)=>_ord(a.factory)-_ord(b.factory)); }
-  window._bsw={inv:inv, group:group, dispByGk:Object.fromEntries(group.map(gk=>[gk,disp(gk)])), invDisplay:invDisplay, nSet:nSet, ctr:N0||10, insByInv:(keep.insByInv||{}), insurance:group.reduce((a,gk)=>a+(Number((keep.insByInv||{})[gk])||0),0), pithAuto:(keep.pithAuto!==undefined?keep.pithAuto:true), pithManual:keep.pithManual||0, col2Label:c2.label, col2Rate:c2.rate, vatMode:c2.vat, telexSep:(c2.telexSep||false), subFac:subFac, singleRate:!!c2.singleRate, noTransport:!!c2.noTransport, transport:(c2.noTransport?0:trCost), trRates:(c2.noTransport?[]:trRates), transportPaid:(c2.noTransport?0:trCost), trPaidCnt:(c2.noTransport?0:trRates.reduce((a,r)=>a+(Number(r.qty)||0),0)), trRatesPaid:(c2.noTransport?[]:trRates), trEstRate:(c2.noTransport?0:lookupPriceUpdate('-',getPfx(inv),'',inv)), ocf:gOf('OCF'), ctic:gOf('CTIC'), tlx:gOf('TLX'), icd:icd, icdCnt:icdCnt, loloCredit:_loloCredit, facLoloCnt:_facLoloCnt};
+  window._bsw={inv:inv, group:group, dispByGk:Object.fromEntries(group.map(gk=>[gk,disp(gk)])), invDisplay:invDisplay, nSet:nSet, ctr:N0||10, insByInv:(keep.insByInv||{}), insurance:group.reduce((a,gk)=>a+(Number((keep.insByInv||{})[gk])||0),0), pithAuto:(keep.pithAuto!==undefined?keep.pithAuto:true), pithManual:keep.pithManual||0, col2Label:c2.label, col2Rate:c2.rate, vatMode:c2.vat, telexSep:(c2.telexSep||false), subFac:subFac, singleRate:!!c2.singleRate, noTransport:!!c2.noTransport, transport:(c2.noTransport?0:trCost), trRates:(c2.noTransport?[]:trRates), transportPaid:(c2.noTransport?0:trCost), trPaidCnt:(c2.noTransport?0:trRates.reduce((a,r)=>a+(Number(r.qty)||0),0)), trRatesPaid:(c2.noTransport?[]:trRates), trEstRate:(c2.noTransport?0:lookupPriceUpdate('-',getPfx(inv),'',inv)), ocf:gOf('OCF'), ctic:gOf('CTIC'), tlx:gOf('TLX'), icdYing:gOf('ICD'), icd:icd, icdCnt:icdCnt, loloCredit:_loloCredit, facLoloCnt:_facLoloCnt};
   const addCands=_bswInvCands(group, inv);   /* อินวอยซ์ที่เลือกเพิ่มได้ใน dropdown */
   let bg=document.getElementById('bswBillBg');
   if(!bg){ bg=document.createElement('div'); bg.id='bswBillBg'; bg.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9500;align-items:flex-start;justify-content:center;padding:14px;overflow-y:auto;'; document.body.appendChild(bg); }
@@ -8328,6 +8328,7 @@ function _renderBswOut(){
     if(_ec>0&&_er>0) s.trRates.push({rate:_er,qty:_ec,est:true}); }
   const telex=(s.tlx>0?s.tlx:0), rows=[];   /* SURRENDER B/L = ยอด TLX bill จริงเท่านั้น (ไม่มี TLX = ไม่มี surrender ไม่เดา 1,500) RCN 19 พ.ย.69 */
   const vat=(name,gross)=>{ const base=gross/1.07; rows.push({name,base,vat:gross-base,w3:0,w1:0}); };   /* คอลัมน์ซ้าย ไม่หัก 3% แล้ว (Telex/Local Charge/LO-LO) — RCN 9 ธ.ค.69 · R3 คอลัมน์ขวายังหักตามเดิม */
+  const vat3=(name,gross)=>{ const base=gross/1.07; rows.push({name,base,vat:gross-base,w3:base*0.03,w1:0}); };   /* ICD(YING) ค่าบริการตัวแทน OOCL: VAT 7% + หัก ณ ที่จ่าย 3% (RCN 18 ธ.ค.69) */
   const nov=(name,base,w)=>{ rows.push({name,base,vat:0,w3:0,w1:(w===1&&base>=1000)?base*0.01:0}); };
   nov('OCEAN FREIGHT & OTHER CHARGE', s.ocf, 0);   /* ไม่หัก ณ ที่จ่าย 1% แล้ว — ค่าระวางเรือ (RCN 9 ธ.ค.69) */
   vat('SURRENDER B/L (Telex)', telex);
@@ -8337,6 +8338,7 @@ function _renderBswOut(){
   { const _insW1=Object.values(s.insByInv||{}).reduce((a,v)=>a+((Number(v)||0)>=1000?(Number(v)||0)*0.01:0),0); rows.push({name:'ค่าประกันภัย',base:s.insurance,vat:0,w3:0,w1:_insW1}); }   /* หัก 1% รายใบ เฉพาะใบที่ประกัน ≥1,000 (RCN 13 พ.ย.69) */
   nov('ค่าขนส่ง', s.transport, 1);
   nov('อื่นๆ (ค่าล่วงเวลา)', s.other||0, 0);
+  if(s.icdYing>0) vat3('ICD(YING) SERVICE (ค่าบริการตัวแทน OOCL)', s.icdYing);   /* ค่าบริการ 700/ตู้ +VAT7% −หัก3% · ยุบจากค่าพิธีการมาแยกบรรทัด (RCN 18 ธ.ค.69) */
   const sm=f=>rows.reduce((a,x)=>a+(x[f]||0),0);
   const Lbase=sm('base'),Lvat=sm('vat'),L3=sm('w3'),L1=sm('w1'); const Lgross=Lbase+Lvat, Lnet=Lgross-L3-L1;
   let billing, plug, billGross=0;
@@ -8363,6 +8365,7 @@ function _renderBswOut(){
   const co=_FACCO[String(s.inv).slice(0,3).toUpperCase()]||'BANSONG PARAWOOD CO.,LTD.';
   const N=s.ctr, bOf=i=>(rows[i]?rows[i].base:0);
   const cOCEAN=bOf(0),cTELEX=bOf(1),cLOCAL=bOf(2),cLOLO=bOf(3),cINS=bOf(5),cTRANS=bOf(6), oceanTot=cOCEAN+cTELEX;
+  const cICDY=(s.icdYing||0)/1.07, icdyCnt=Math.round(cICDY/700);   /* ICD(YING) ฐาน = gross/1.07 · จำนวนตู้ = ฐาน/700 */
   const ok=(s.vatMode==='excl')?(Math.abs((Lbase+pith)-(billing+s.insurance))<0.01):(Math.abs(margin)<0.01), dash='<span style="color:#000;">-</span>';
   const td='padding:2px 8px;', tr='text-align:right;padding:2px 8px;', bd='border:1px solid #000;';
   const status=`<div class="noprint" style="margin-bottom:10px;display:flex;gap:16px;flex-wrap:wrap;font-size:12px;align-items:center;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:7px 12px;">
@@ -8387,6 +8390,7 @@ function _renderBswOut(){
       <tr><td style="${td}">LOCAL CHARGE (SONGKHLA PORT)</td><td></td><td style="${tr}">${fmt(cLOCAL)}</td><td></td></tr>
       <tr><td style="${td}">${h(moveLabel)}</td><td style="${td}">${fmt(moveRate)} X ${N}</td><td></td><td style="${tr}">${fmt(addMove)}</td></tr>
       <tr><td style="${td}">LO/LO (Inter Container Depot)</td><td style="${td}">X ${s.noTransport?(s.icdCnt||0):N} ตู้${(s.noTransport&&(s.icdCnt||0)<N)?` <span style="font-size:9px;color:#555;">(รถโรงงาน ${N-(s.icdCnt||0)} ตู้ จ่ายเอง)</span>`:''}</td><td style="${tr}">${fmt(cLOLO)}</td><td></td></tr>
+      ${s.icdYing>0?`<tr><td style="${td}">ICD(YING) SERVICE (ค่าบริการตัวแทน OOCL)</td><td style="${td}">700.00 X ${icdyCnt}</td><td style="${tr}">${fmt(cICDY)}</td><td></td></tr>`:''}
       <tr><td style="height:7px;"></td><td></td><td></td><td></td></tr></tbody>
      <tbody>
       <tr><td style="${td}">ค่าใช้จ่ายต่างๆที่ด่านศุลกากร</td><td style="${td}">200 X ${s.decl||1}</td><td style="${tr}">${fmt(200*(s.decl||1))}</td><td></td></tr>
