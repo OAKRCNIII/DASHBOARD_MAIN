@@ -8327,8 +8327,7 @@ function _renderBswOut(){
     s.trRates=(s.trRatesPaid||[]).slice();
     if(_ec>0&&_er>0) s.trRates.push({rate:_er,qty:_ec,est:true}); }
   const telex=(s.tlx>0?s.tlx:0), rows=[];   /* SURRENDER B/L = ยอด TLX bill จริงเท่านั้น (ไม่มี TLX = ไม่มี surrender ไม่เดา 1,500) RCN 19 พ.ย.69 */
-  const vat=(name,gross)=>{ const base=gross/1.07; rows.push({name,base,vat:gross-base,w3:0,w1:0}); };   /* คอลัมน์ซ้าย ไม่หัก 3% แล้ว (Telex/Local Charge/LO-LO) — RCN 9 ธ.ค.69 · R3 คอลัมน์ขวายังหักตามเดิม */
-  const vat3=(name,gross)=>{ const base=gross/1.07; rows.push({name,base,vat:gross-base,w3:base*0.03,w1:0}); };   /* ICD(YING) ค่าบริการตัวแทน OOCL: VAT 7% + หัก ณ ที่จ่าย 3% (RCN 18 ธ.ค.69) */
+  const vat=(name,gross)=>{ const base=gross/1.07; rows.push({name,base,vat:gross-base,w3:0,w1:0}); };   /* คอลัมน์ซ้าย REIMBURSE ไม่หัก 3% (Telex/Local Charge/LO-LO/SERVICE CHARGE ICD) — RCN 9 ธ.ค.69 · 3% มีเฉพาะฝั่ง SERVICE (ค่าพิธีการ+THC) */
   const nov=(name,base,w)=>{ rows.push({name,base,vat:0,w3:0,w1:(w===1&&base>=1000)?base*0.01:0}); };
   nov('OCEAN FREIGHT & OTHER CHARGE', s.ocf, 0);   /* ไม่หัก ณ ที่จ่าย 1% แล้ว — ค่าระวางเรือ (RCN 9 ธ.ค.69) */
   vat('SURRENDER B/L (Telex)', telex);
@@ -8338,7 +8337,7 @@ function _renderBswOut(){
   { const _insW1=Object.values(s.insByInv||{}).reduce((a,v)=>a+((Number(v)||0)>=1000?(Number(v)||0)*0.01:0),0); rows.push({name:'ค่าประกันภัย',base:s.insurance,vat:0,w3:0,w1:_insW1}); }   /* หัก 1% รายใบ เฉพาะใบที่ประกัน ≥1,000 (RCN 13 พ.ย.69) */
   nov('ค่าขนส่ง', s.transport, 1);
   nov('อื่นๆ (ค่าล่วงเวลา)', s.other||0, 0);
-  if(s.icdYing>0) vat3('ICD(YING) SERVICE (ค่าบริการตัวแทน OOCL)', s.icdYing);   /* ค่าบริการ 700/ตู้ +VAT7% −หัก3% · ยุบจากค่าพิธีการมาแยกบรรทัด (RCN 18 ธ.ค.69) */
+  if(s.icdYing>0) vat('SERVICE CHARGE (Inter Container Depot)', s.icdYing);   /* ICD(YING) ค่าบริการตัวแทน OOCL 700/ตู้ +VAT7% · ฝั่ง REIMBURSE ไม่หัก 3% (ตามบิลจริง) · ยุบจากค่าพิธีการมาแยกบรรทัด (RCN 18 ธ.ค.69) */
   const sm=f=>rows.reduce((a,x)=>a+(x[f]||0),0);
   const Lbase=sm('base'),Lvat=sm('vat'),L3=sm('w3'),L1=sm('w1'); const Lgross=Lbase+Lvat, Lnet=Lgross-L3-L1;
   let billing, plug, billGross=0;
@@ -8365,7 +8364,7 @@ function _renderBswOut(){
   const co=_FACCO[String(s.inv).slice(0,3).toUpperCase()]||'BANSONG PARAWOOD CO.,LTD.';
   const N=s.ctr, bOf=i=>(rows[i]?rows[i].base:0);
   const cOCEAN=bOf(0),cTELEX=bOf(1),cLOCAL=bOf(2),cLOLO=bOf(3),cINS=bOf(5),cTRANS=bOf(6), oceanTot=cOCEAN+cTELEX;
-  const cICDY=(s.icdYing||0)/1.07, icdyCnt=Math.round(cICDY/700);   /* ICD(YING) ฐาน = gross/1.07 · จำนวนตู้ = ฐาน/700 */
+  const cICDY=(s.icdYing||0)/1.07;   /* SERVICE CHARGE ICD(YING) ฐาน = gross/1.07 (700/ตู้) */
   const ok=(s.vatMode==='excl')?(Math.abs((Lbase+pith)-(billing+s.insurance))<0.01):(Math.abs(margin)<0.01), dash='<span style="color:#000;">-</span>';
   const td='padding:2px 8px;', tr='text-align:right;padding:2px 8px;', bd='border:1px solid #000;';
   const status=`<div class="noprint" style="margin-bottom:10px;display:flex;gap:16px;flex-wrap:wrap;font-size:12px;align-items:center;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:7px 12px;">
@@ -8390,7 +8389,7 @@ function _renderBswOut(){
       <tr><td style="${td}">LOCAL CHARGE (SONGKHLA PORT)</td><td></td><td style="${tr}">${fmt(cLOCAL)}</td><td></td></tr>
       <tr><td style="${td}">${h(moveLabel)}</td><td style="${td}">${fmt(moveRate)} X ${N}</td><td></td><td style="${tr}">${fmt(addMove)}</td></tr>
       <tr><td style="${td}">LO/LO (Inter Container Depot)</td><td style="${td}">X ${s.noTransport?(s.icdCnt||0):N} ตู้${(s.noTransport&&(s.icdCnt||0)<N)?` <span style="font-size:9px;color:#555;">(รถโรงงาน ${N-(s.icdCnt||0)} ตู้ จ่ายเอง)</span>`:''}</td><td style="${tr}">${fmt(cLOLO)}</td><td></td></tr>
-      ${s.icdYing>0?`<tr><td style="${td}">ICD(YING) SERVICE (ค่าบริการตัวแทน OOCL)</td><td style="${td}">700.00 X ${icdyCnt}</td><td style="${tr}">${fmt(cICDY)}</td><td></td></tr>`:''}
+      ${s.icdYing>0?`<tr><td style="${td}">SERVICE CHARGE (Inter Container Depot)</td><td style="${td}">X ${N} ตู้</td><td style="${tr}">${fmt(cICDY)}</td><td></td></tr>`:''}
       <tr><td style="height:7px;"></td><td></td><td></td><td></td></tr></tbody>
      <tbody>
       <tr><td style="${td}">ค่าใช้จ่ายต่างๆที่ด่านศุลกากร</td><td style="${td}">200 X ${s.decl||1}</td><td style="${tr}">${fmt(200*(s.decl||1))}</td><td></td></tr>
