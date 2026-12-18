@@ -8380,7 +8380,7 @@ function _renderBswOut(){
       <tr><td style="${td}font-weight:700;">OCEAN FREIGHT</td><td></td><td></td><td></td></tr>
       <tr><td style="${td}">รวมทั้งหมด &nbsp; <span style="border-bottom:1px solid #000;padding:0 18px;">${fmt(oceanTot)}</span> THB</td><td></td><td></td><td></td></tr>
       <tr><td style="${td}">OCEAN FREIGHT &amp; OTHER CHARGE</td><td style="${td}">X ${N} ตู้</td><td style="${tr}">${fmt(cOCEAN)}</td><td></td></tr>
-      ${telex>0?`<tr><td style="${td}">SURRENDER B/L FEE &nbsp; 1,500.00 THB</td><td style="${td}">X ${s.nSet||1} ชุด</td><td style="${tr}">${fmt(cTELEX)}</td><td></td></tr>`:''}
+      ${telex>0?`<tr><td style="${td}">SURRENDER B/L FEE &nbsp; ${fmt(telex/(s.nSet||1))} THB</td><td style="${td}">X ${s.nSet||1} ชุด</td><td style="${tr}">${fmt(cTELEX)}</td><td></td></tr>`:''}
       <tr><td style="height:7px;"></td><td></td><td></td><td></td></tr></tbody>
      <tbody style="border-bottom:1.5px solid #000;">
       <tr><td style="${td}">ค่าพิธีการ${_loloCr>0?` <span style="font-size:10px;color:#555;">(หักค่า LO/LO รถโรงงาน ${s.facLoloCnt} ตู้ ${fmt(_loloCr)} แล้ว)</span>`:''}</td><td></td><td></td><td style="${tr}">${fmt(pithSvc)}</td></tr>
