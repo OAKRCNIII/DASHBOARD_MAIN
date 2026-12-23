@@ -3805,6 +3805,7 @@ async function openIcdCarrier(){
         <label style="font-size:12px;font-weight:700;color:#475569;">ช่วง</label>
         <select id="icdCarMoSel" onchange="_icdCarMonth=this.value;_icdCarOpen.clear();_renderIcdCar()" style="font-size:13px;padding:6px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-family:inherit;"></select>
         <button onclick="_icdBillDateReport()" style="margin-left:auto;font-size:12px;padding:6px 14px;background:#0e7490;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;">📅 รายงานตามวันที่วางบิล</button>
+        <button onclick="_icdStatementReport()" style="font-size:12px;padding:6px 14px;background:#166534;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;">📄 ออก STATEMENT</button>
         <button onclick="_printIcdCar()" style="font-size:12px;padding:6px 14px;background:#0f2a52;color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:700;">🖨️ พิมพ์</button>
       </div>
       <div style="overflow-y:auto;padding:14px 18px;" id="icdCarBody"></div></div>`;
@@ -3960,6 +3961,71 @@ function _icdBillDateDo(ym){
   w.document.write(`<!DOCTYPE html><meta charset="utf-8"><title>ค่ายกตู้ ICD เรียงตามวันที่วางบิล</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet"><style>*{font-family:'Sarabun',Tahoma,sans-serif;}table{width:100%;border-collapse:collapse;font-size:13px;}th,td{border:1px solid #000;padding:5px 8px;}th{background:#eef2f7;font-weight:800;}.c{text-align:center;}.r{text-align:right;}.b{font-weight:700;}@page{size:A4 portrait;margin:14mm;}</style><body style="color:#000;"><h2 style="text-align:center;margin:0 0 2px;">ค่ายกตู้ ICD — เรียงตามวันที่วางบิล</h2><div style="text-align:center;color:#555;margin-bottom:12px;">ท่าเรือสงขลา · ${h(per)}</div><table><thead><tr><th style="width:7%">ลำดับ</th><th style="width:13%">วันที่วางบิล</th><th>เลขที่วางบิล</th><th>ขนส่ง</th><th style="width:9%">ตู้</th><th style="width:19%">ยอดรวม (฿)</th></tr></thead><tbody>${trs}</tbody><tfoot><tr style="font-weight:800;background:#f8fafc;"><td colspan="4" class="r">รวม ${list.length} ใบ</td><td class="c">${gctr}</td><td class="r">${fmt(grand)}</td></tr></tfoot></table></body>`);
   w.document.close(); w.focus(); setTimeout(()=>w.print(),350);
   const _bd=document.getElementById('icdBdBg'); if(_bd)_bd.style.display='none';   /* ปิด dialog เลือกเดือนหลังสั่งพิมพ์ */
+}
+
+/* 📄 ออก STATEMENT — จ่ายคืนขนส่ง เรียงตามวันโอนจริง (reimbursed_date) · 1 สลิป = 1 บรรทัด · ไว้ชนกับ STATEMENT ธนาคาร (RCN 23 ธ.ค.69) */
+function _icdStatementReport(){
+  const all=(_icdCarRows||[]).filter(r=>r.reimbursed_date && r.settle_slip_ref && !r._pending && _carrierOf(r.truck_plate)!=='SHL' && _carrierOf(r.truck_plate)!=='ธีรา');
+  if(!all.length){ alert('ยังไม่มีรายการที่โอนคืนแล้ว (มีสลิป)'); return; }
+  const months=[...new Set(all.map(r=>_icdYm(r.reimbursed_date)).filter(Boolean))].sort().reverse();   /* เดือน "ตามวันโอนจริง" (reimbursed_date) */
+  const _nd=new Date(), _nowYm=_nd.getFullYear()+'-'+String(_nd.getMonth()+1).padStart(2,'0');
+  const def=months.includes(_nowYm)?_nowYm:(months[0]||'');
+  let bg=document.getElementById('icdStBg');
+  if(!bg){ bg=document.createElement('div'); bg.id='icdStBg';
+    bg.style.cssText='display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9400;align-items:center;justify-content:center;padding:14px;';
+    bg.addEventListener('click',e=>{if(e.target===bg)bg.style.display='none';});
+    document.body.appendChild(bg); }
+  bg.innerHTML=`<div onclick="event.stopPropagation()" style="background:#fff;border-radius:14px;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden;">
+    <div style="padding:13px 16px;background:#f0fdf4;border-bottom:1px solid #e8edf5;display:flex;align-items:center;justify-content:space-between;">
+      <span style="font-size:13px;font-weight:800;color:#166534;">📄 ออก STATEMENT</span>
+      <button onclick="document.getElementById('icdStBg').style.display='none'" style="background:none;border:none;font-size:17px;cursor:pointer;color:#94a3b8;">✕</button></div>
+    <div style="padding:16px;">
+      <div style="font-size:11.5px;color:#64748b;margin-bottom:8px;">เลือกเดือน <b style="color:#166534;">ตามวันที่โอนจริง</b> · 1 สลิป = 1 บรรทัด (ไว้ชนกับ STATEMENT ธนาคาร)</div>
+      <select id="icdStSel" style="width:100%;font-size:14px;padding:8px 10px;border:1.5px solid #cbd5e1;border-radius:8px;font-family:inherit;">${months.map(m=>`<option value="${m}"${m===def?' selected':''}>${_icdMoName(m)}</option>`).join('')}</select>
+      <button onclick="_icdStatementDo(document.getElementById('icdStSel').value)" style="width:100%;margin-top:14px;padding:9px;border:none;border-radius:8px;background:#166534;color:#fff;font-size:13px;font-weight:800;cursor:pointer;">🖨️ ออก PDF</button>
+    </div></div>`;
+  bg.style.display='flex';
+}
+/* สร้าง+พิมพ์ STATEMENT ตามเดือน "วันโอนจริง" · group ด้วย settle_slip_ref (1 สลิป/บรรทัด) · คอลัมน์ "ของเดือน" = เดือนที่รับตู้ (คละ = หลายเดือน) */
+function _icdStatementDo(ym){
+  const TH3=['','ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  const moShort=y=>{const m=String(y||'').match(/^\d{4}-(\d{2})/);return m?TH3[+m[1]]:(y||'');};
+  const all=(_icdCarRows||[]).filter(r=>r.reimbursed_date && r.settle_slip_ref && !r._pending && _carrierOf(r.truck_plate)!=='SHL' && _carrierOf(r.truck_plate)!=='ธีรา');
+  const rows=ym?all.filter(r=>_icdYm(r.reimbursed_date)===ym):all;
+  if(!rows.length){ alert('ไม่มีรายการในเดือนนี้'); return; }
+  const bySlip=new Map();
+  rows.forEach(r=>{ const k=r.settle_slip_ref; if(!bySlip.has(k))bySlip.set(k,{ref:k,date:r.reimbursed_date,carrier:_carrierOf(r.truck_plate)||'',bills:new Set(),invs:new Set(),months:new Set(),ctr:0,total:0}); const o=bySlip.get(k); if(r.settle_bill_no)o.bills.add(r.settle_bill_no); if(r.invoice_no)o.invs.add(r.invoice_no); o.months.add(_icdYm(r.receipt_date)); o.ctr++; o.total+=Number(r.amount_total)||0; if(String(r.reimbursed_date)<String(o.date))o.date=r.reimbursed_date; });
+  const list=[...bySlip.values()].sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.ref).localeCompare(String(b.ref)));
+  const fmt=n=>Number(n||0).toLocaleString('th-TH');
+  const dayTxt=s=>{const m=String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?(+m[3])+' '+TH3[+m[2]]:h(s);};
+  let grand=0,gctr=0,lastDay='';
+  const trs=list.map(o=>{ grand+=o.total; gctr+=o.ctr;
+    const ms=[...o.months].filter(Boolean).sort();
+    let tag,cls; if(ms.length>1){tag='คละ';cls='warn';} else {tag=moShort(ms[0]||ym); cls=(ms[0]===ym)?'ok':'warn';}
+    const nd=o.date!==lastDay; const dcell=nd?dayTxt(o.date):''; const topb=(nd&&lastDay)?' style="border-top:1.5px solid #c9c9c9"':''; lastDay=o.date;
+    const invs=[...o.invs].sort().join(', '); const multi=o.invs.size>1?` <span style="color:#888;font-size:10px;">(${o.ctr} ใบ)</span>`:'';
+    const bills=[...o.bills].join(' / ')||'—';
+    return `<tr${topb}><td class="d">${dcell}</td><td class="b">${h(bills)}</td><td>${h(o.carrier)}</td><td class="ci">${h(invs)}${multi}</td><td class="c">${o.ctr}</td><td class="r">${fmt(o.total)}</td><td class="c"><span class="tag ${cls}">${tag}</span></td></tr>`;
+  }).join('');
+  const per=ym?_icdMoName(ym):'ทั้งหมด (สะสม)';
+  const gen=new Date().toLocaleString('th-TH',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const w=window.open('','_blank'); if(!w){ alert('⚠️ อนุญาต Pop-up ก่อนครับ'); return; }
+  w.document.write(`<!DOCTYPE html><meta charset="utf-8"><title>STATEMENT จ่ายคืนขนส่ง ${h(per)}</title><link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700;800&display=swap" rel="stylesheet"><style>
+*{font-family:'Sarabun',Tahoma,sans-serif;box-sizing:border-box;}@page{size:A4 landscape;margin:12mm 10mm;}body{color:#1a1a1a;font-size:12.5px;margin:0;}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1a1a1a;padding-bottom:6px;margin-bottom:4px;}.hd h2{font-size:17px;margin:0;}.hd .s{font-size:12px;color:#555;}.hd .rt{text-align:right;font-size:11px;color:#555;}
+table{width:100%;border-collapse:collapse;}th{background:#2c3e50;color:#fff;font-weight:600;text-align:left;padding:5px 7px;font-size:12px;}th.c{text-align:center;}th.r{text-align:right;}
+td{padding:4px 7px;border-bottom:.5px solid #e2e2e2;vertical-align:top;}td.d{color:#185fa5;font-weight:700;white-space:nowrap;}td.b{font-weight:700;white-space:nowrap;}td.ci{font-size:11.5px;}td.c{text-align:center;color:#555;}td.r{text-align:right;font-weight:700;white-space:nowrap;}
+.tag{padding:1px 8px;border-radius:9px;font-size:11px;white-space:nowrap;}.tag.ok{background:#eef0f2;color:#555;}.tag.warn{background:#faeeda;color:#854f0b;}
+tfoot td{border-top:2px solid #1a1a1a;font-weight:800;font-size:13px;padding:7px;}.note{margin-top:8px;font-size:10.5px;color:#777;}
+</style><body>
+<div class="hd"><div><h2>รายงานจ่ายคืนค่ายกตู้ขนส่ง — ตาม STATEMENT</h2><div class="s">A.N.T.S STAR TRANSIT · ท่าเรือสงขลา · เรียงตามวันที่โอนจริง</div></div><div class="rt">เดือน: <b>${h(per)}</b> (ตามวันโอน)<br>พิมพ์: ${h(gen)}</div></div>
+<table><thead><tr><th style="width:56px">วันโอน</th><th style="width:120px">เลขบิลขนส่ง</th><th style="width:78px">ขนส่ง</th><th>ใบวางบิลลูกค้า</th><th class="c" style="width:34px">ตู้</th><th class="r" style="width:70px">ยอด (บ.)</th><th class="c" style="width:48px">ของเดือน</th></tr></thead>
+<tbody>${trs}</tbody>
+<tfoot><tr><td colspan="3">รวม ${list.length} สลิป</td><td></td><td class="c">${gctr}</td><td class="r">${fmt(grand)}</td><td></td></tr></tfoot></table>
+<div class="note">* ยอดต่อตู้ = 1,070 บาท (ค่ายกตู้ ICD รวม VAT) · "ของเดือน" = เดือนที่รับตู้/ออกใบ · <b>คละ</b> = สลิปเดียวจ่ายใบหลายเดือน · ธีรา (ภายใน) ไม่มีสลิปจึงไม่อยู่ในรายงานนี้</div>
+</body>`);
+  w.document.close(); w.focus(); setTimeout(()=>w.print(),350);
+  const _st=document.getElementById('icdStBg'); if(_st)_st.style.display='none';
 }
 
 /* ══ ค่ายกตู้ ICD (ท่าสงขลา) — ใบเสร็จ LIFT ON/OFF จากบอท LINE ══ */
