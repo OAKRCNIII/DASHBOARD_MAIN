@@ -404,12 +404,12 @@ async function initExpense(){
     const r = await fetch(`${API}/exp-draft?t=${encodeURIComponent(TOKEN)}`);
     const j = await r.json();
     if(!r.ok) return fail(j.error || 'โหลดสลิปไม่ได้');
-    renderExpense(j.draft || {}, j.invoices || [], j.paid || {}, j.pend || {});
+    renderExpense(j.draft || {}, j.invoices || [], j.paid || {}, j.pend || {}, j.pbill || {});
   }catch(e){ fail('โหลดข้อมูลไม่ได้: ' + e.message); }
 }
-let _expInvoices=[], _expPaid={}, _expPend={};
-function renderExpense(d, invoices, paid, pend){
-  _expInvoices = invoices || []; _expPaid = paid || {}; _expPend = pend || {};
+let _expInvoices=[], _expPaid={}, _expPend={}, _expBill={};
+function renderExpense(d, invoices, paid, pend, pbill){
+  _expInvoices = invoices || []; _expPaid = paid || {}; _expPend = pend || {}; _expBill = pbill || {};
   const amt = (d.amount!=null && d.amount!=='') ? d.amount : '';
   const opts = EXP_OPTS.map(([v,l])=>`<option value="${v}"${v===d.type?' selected':''}>${l}</option>`).join('');
   $('app').innerHTML = `
@@ -442,8 +442,11 @@ function _fillExpInv(){
     const cut = Date.now() - 30*24*3600*1000;
     avail = avail.filter(i=>{ const t = i.created_at ? Date.parse(i.created_at) : NaN; return isNaN(t) || t >= cut; });
   }
+  const bmap = _expBill[type] || {};   /* {invoice_no: ยอดวางบิล grand_total} */
+  const _fmt = n => Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
   sel.innerHTML = '<option value="">— เลือกอินวอยซ์ —</option>' +
-    avail.map(i=>{ const ps=Number(pmap[i.invoice_no])||0; return `<option value="${esc(i.invoice_no)}">${esc(i.invoice_no)}${i.destination?' · '+esc(i.destination):''}${ps>0.01?' · ⚠️ ยังจ่ายไม่ครบ':''}</option>`; }).join('');
+    avail.map(i=>{ const ps=Number(pmap[i.invoice_no])||0; const g=Number(bmap[i.invoice_no])||0; const out=g-ps;
+      return `<option value="${esc(i.invoice_no)}">${esc(i.invoice_no)}${i.destination?' · '+esc(i.destination):''}${g>0?' · '+(ps>0.01?'ค้าง ฿'+_fmt(out):'฿'+_fmt(g)):''}${ps>0.01?' ⚠️':''}</option>`; }).join('');
   sel.value = (cur && avail.some(i=>i.invoice_no===cur)) ? cur : '';
 }
 async function saveExpense(){
