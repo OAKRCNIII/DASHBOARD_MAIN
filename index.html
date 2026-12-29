@@ -6292,7 +6292,7 @@ function confirmOcfUnpaid(){
   closeOcfPaidModal();
   renderVessel();
 }
-let curTab='main',SM=null,SP=null,SI=null,activePV=null,midMode='group',mainMode='month',SF=null,YEAR_FILTER=null,PORT_FILTER='all';
+let curTab='main',SM=null,SP=null,SI=null,activePV=null,midMode='group',mainMode='month',SF=null,YEAR_FILTER=null,YEAR_FILTER_INITED=false,PORT_FILTER='all';
 const MF={'1':'ม.ค.','2':'ก.พ.','3':'มี.ค.','4':'เม.ย.','5':'พ.ค.','6':'มิ.ย.','7':'ก.ค.','8':'ส.ค.','9':'ก.ย.','10':'ต.ค.','11':'พ.ย.','12':'ธ.ค.','-':'ไม่ระบุ'};
 const mNum=k=>{if(!k||k==='-')return 99;const p=k.includes('_')?k.split('_')[1]:k;return parseInt(p)||99;};
 const mYear=k=>{if(!k||k==='-'||!k.includes('_'))return 0;return parseInt(k.split('_')[0])||0;};
@@ -6870,12 +6870,19 @@ function renderTabs(){
   const tog='<div style="padding:6px 4px;display:flex;gap:3px;justify-content:center;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:4px;flex-shrink:0;"><button onclick="setMainMode(\'month\')" style="flex:1;padding:5px 2px;border-radius:5px;border:none;font-size:9px;font-weight:700;cursor:pointer;'+(mainMode==='month'?'background:#63b3ed;color:#0f2a52;':'background:rgba(255,255,255,.1);color:rgba(255,255,255,.6);')+'">📅<br>เดือน</button><button onclick="setMainMode(\'factory\')" style="flex:1;padding:5px 2px;border-radius:5px;border:none;font-size:9px;font-weight:700;cursor:pointer;'+(mainMode==='factory'?'background:#63b3ed;color:#0f2a52;':'background:rgba(255,255,255,.1);color:rgba(255,255,255,.6);')+'">🏭<br>โรงงาน</button></div>';
   if(mainMode==='month'){
     const allYears=[...new Set(Object.keys(BY_MONTH).map(k=>mYear(k)).filter(y=>y>0))].sort();
+    /* DEFAULT = ปีปัจจุบัน (ครั้งแรกที่เข้าโหมดเดือน) — ถ้าปีนี้มีข้อมูล ไม่งั้นปล่อยเป็น "ทั้งหมด" */
+    if(!YEAR_FILTER_INITED){
+      const curY=new Date().getFullYear();
+      if(allYears.includes(curY))YEAR_FILTER=curY;
+      YEAR_FILTER_INITED=true;
+    }
     let yearBar='';
     if(allYears.length>1){
-      yearBar='<div style="padding:4px;display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:2px;">';
-      yearBar+=`<button onclick="setYearFilter(null)" style="flex:1;padding:3px 2px;border-radius:4px;border:none;font-size:9px;font-weight:700;cursor:pointer;${YEAR_FILTER===null?'background:#63b3ed;color:#0f2a52;':'background:rgba(255,255,255,.1);color:rgba(255,255,255,.6);'}">ทั้งหมด</button>`;
-      allYears.forEach(y=>{yearBar+=`<button onclick="setYearFilter(${y})" style="flex:1;padding:3px 2px;border-radius:4px;border:none;font-size:9px;font-weight:700;cursor:pointer;${YEAR_FILTER===y?'background:#63b3ed;color:#0f2a52;':'background:rgba(255,255,255,.1);color:rgba(255,255,255,.6);'}">ปี ${y}</button>`;});
-      yearBar+='</div>';
+      yearBar='<div style="padding:4px;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:2px;">';
+      yearBar+=`<select onchange="setYearFilter(this.value==='all'?null:parseInt(this.value,10))" style="width:100%;padding:4px 6px;border-radius:4px;border:none;font-size:11px;font-weight:700;cursor:pointer;background:#63b3ed;color:#0f2a52;">`;
+      yearBar+=`<option value="all" ${YEAR_FILTER===null?'selected':''}>📅 ทั้งหมด</option>`;
+      allYears.forEach(y=>{yearBar+=`<option value="${y}" ${YEAR_FILTER===y?'selected':''}>ปี ${y}</option>`;});
+      yearBar+='</select></div>';
     }
     /* กรอง '-' (ไม่ระบุ = อินวอยซ์เก่าปี 2025) ออกจาก sidebar */
     const months=Object.keys(BY_MONTH).filter(k=>k!=='-'&&(YEAR_FILTER===null||mYear(k)===YEAR_FILTER)).sort(mSort);
@@ -6910,7 +6917,7 @@ function setMidMode(m){midMode=m;if(SM)selMonth(SM);}
 const portBarSide=()=>{const b=(p,l)=>`<button onclick="setPortFilter('${p}')" style="padding:4px 2px;border-radius:4px;border:none;font-size:9px;font-weight:700;cursor:pointer;${PORT_FILTER===p?'background:#2dd4bf;color:#0f2a52;':'background:rgba(255,255,255,.1);color:rgba(255,255,255,.65);'}">${l}</button>`;return `<div style="padding:4px;display:grid;grid-template-columns:1fr 1fr;gap:2px;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:2px;">${b('all','ทั้งหมด')}${b('PADANG','ปาดัง')}${b('LCB','แหลมฉบัง')}${b('SONGKHLA','สงขลา')}</div>`;};
 function setPortFilter(p){PORT_FILTER=p;renderTabs();if(SM)selMonth(SM);}
 const _portOf=inv=>(typeof portOf==='function'?portOf(inv):'PADANG');
-function setMainMode(m){mainMode=m;SM=null;SP=null;SF=null;SI=null;YEAR_FILTER=null;document.getElementById('mHead').innerHTML=`<span class="bc-cur">${m==='month'?'เลือกเดือน':'เลือก Prefix'}</span>`;document.getElementById('mBody').innerHTML='';document.getElementById('dPanel').innerHTML='<div class="placeholder"><div class="ico">📦</div><p>เลือกเดือน → Prefix → อินวอยซ์</p></div>';renderTabs();}
+function setMainMode(m){mainMode=m;SM=null;SP=null;SF=null;SI=null;YEAR_FILTER=null;YEAR_FILTER_INITED=false;document.getElementById('mHead').innerHTML=`<span class="bc-cur">${m==='month'?'เลือกเดือน':'เลือก Prefix'}</span>`;document.getElementById('mBody').innerHTML='';document.getElementById('dPanel').innerHTML='<div class="placeholder"><div class="ico">📦</div><p>เลือกเดือน → Prefix → อินวอยซ์</p></div>';renderTabs();}
 function setYearFilter(y){YEAR_FILTER=y;SM=null;SP=null;SI=null;document.getElementById('mHead').innerHTML='<span class="bc-cur">เลือกเดือน</span>';document.getElementById('mBody').innerHTML='';document.getElementById('dPanel').innerHTML='<div class="placeholder"><div class="ico">📦</div><p>เลือกเดือน → Prefix → อินวอยซ์</p></div>';renderTabs();}
 function selMonth(m){
   SM=m;SP=null;SI=null;
